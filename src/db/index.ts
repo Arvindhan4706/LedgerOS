@@ -1,0 +1,106 @@
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle as drizzlePglite, PgliteDatabase } from "drizzle-orm/pglite";
+import { migrate as migratePglite } from "drizzle-orm/pglite/migrator";
+import { drizzle as drizzlePg, NodePgDatabase } from "drizzle-orm/node-postgres";
+import { eq } from "drizzle-orm";
+import { Pool } from "pg";
+import bcrypt from "bcryptjs";
+import * as schema from "./schema";
+import fs from "node:fs";
+import path from "node:path";
+
+export type AppDatabase = PgliteDatabase<typeof schema> | NodePgDatabase<typeof schema>;
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __ledgerDb: AppDatabase | undefined;
+  // eslint-disable-next-line no-var
+  var __ledgerPglite: PGlite | undefined;
+  // eslint-disable-next-line no-var
+  var __ledgerPool: Pool | undefined;
+  // eslint-disable-next-line no-var
+  var __ledgerMigratedPromise: Promise<void> | undefined;
+  // eslint-disable-next-line no-var
+  var __ledgerOwnerSeeded: boolean | undefined;
+}
+
+export function getDb(): AppDatabase {
+  if (globalThis.__ledgerDb) {
+    return globalThis.__ledgerDb;
+  }
+
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  const driver = process.env.DB_DRIVER?.trim() || (databaseUrl ? "pg" : "pglite");
+
+  if (driver === "pg" && databaseUrl) {
+    const pool = new Pool({ connectionString: databaseUrl });
+    globalThis.__ledgerPool = pool;
+    const db = drizzlePg(pool, { schema });
+    globalThis.__ledgerDb = db;
+    return db;
+  }
+
+  const dataDir = process.env.PGLITE_DATA_DIR?.trim() || ".pglite";
+  const resolvedDir = dataDir === "memory://" ? undefined : path.resolve(process.cwd(), dataDir);
+  if (resolvedDir && !fs.existsSync(resolvedDir)) {
+    fs.mkdirSync(resolvedDir, { recursive: true });
+  }
+
+  const client = resolvedDir ? new PGlite(resolvedDir) : new PGlite();
+  globalThis.__ledgerPglite = client;
+  const db = drizzlePglite(client, { schema });
+  globalThis.__ledgerDb = db;
+  return db;
+}
+
+export async function ensureDbReady(): Promise<AppDatabase> {
+  const db = getDb();
+  if (globalThis.__ledgerPglite && !globalThis.__ledgerMigratedPromise) {
+    const migrationsFolder = path.resolve(process.cwd(), "drizzle");
+    globalThis.__ledgerMigratedPromise = migratePglite(
+      db as PgliteDatabase<typeof schema>,
+      { migrationsFolder }
+    ).catch((err) => {
+      globalThis.__ledgerMigratedPromise = undefined;
+      throw err;
+    });
+  }
+  if (globalThis.__ledgerMigratedPromise) {
+    await globalThis.__ledgerMigratedPromise;
+  }
+  if (!globalThis.__ledgerOwnerSeeded) {
+    await ensureEnvOwnerSeeded(db);
+  }
+  return db;
+}
+
+async function ensureEnvOwnerSeeded(db: AppDatabase) {
+  const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
+  const ownerPassword = process.env.OWNER_PASSWORD;
+  if (!ownerEmail || !ownerPassword) return;
+
+  const [existingOwner] = await db
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(eq(schema.users.role, "owner"))
+    .limit(1);
+
+  if (!existingOwner) {
+    const passwordHash = await bcrypt.hash(ownerPassword, 12);
+    await db.insert(schema.users).values({
+      email: ownerEmail,
+      passwordHash,
+      fullName: process.env.OWNER_NAME?.trim() || "Owner",
+      role: "owner",
+    });
+  }
+  globalThis.__ledgerOwnerSeeded = true;
+}
+
+export async function createTestDb(): Promise<{ db: PgliteDatabase<typeof schema>; client: PGlite }> {
+  const client = new PGlite();
+  const db = drizzlePglite(client, { schema });
+  return { db, client };
+}
+
+export { schema };

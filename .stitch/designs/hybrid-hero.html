@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>LedgerOS — Private Freelancer Financial Operating System</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container": "#f0ede8",
+            "primary-fixed": "#e4e1e5",
+            "on-tertiary": "#ffffff",
+            "inverse-on-surface": "#f3f0eb",
+            "background": "#fcf9f4",
+            "on-error-container": "#93000a",
+            "on-tertiary-fixed": "#291800",
+            "primary": "#000000",
+            "on-secondary-container": "#4a6b5d",
+            "tertiary-fixed-dim": "#f5bc6c",
+            "on-surface-variant": "#47464b",
+            "surface-container-lowest": "#ffffff",
+            "surface-bright": "#fcf9f4",
+            "surface-container-highest": "#e5e2dd",
+            "tertiary-fixed": "#ffddb3",
+            "secondary-fixed-dim": "#abcebe",
+            "primary-container": "#1b1b1e",
+            "on-tertiary-fixed-variant": "#624000",
+            "surface-dim": "#dcdad5",
+            "error-container": "#ffdad6",
+            "secondary-fixed": "#c6ebd9",
+            "surface-tint": "#5f5e61",
+            "surface-container-high": "#ebe8e3",
+            "inverse-primary": "#c8c6ca",
+            "tertiary-container": "#291800",
+            "secondary-container": "#c6ebd9",
+            "surface": "#fcf9f4",
+            "on-secondary-fixed-variant": "#2d4d40",
+            "on-surface": "#1c1c19",
+            "error": "#ba1a1a",
+            "outline-variant": "#c8c5cb",
+            "on-primary-fixed": "#1b1b1e",
+            "on-background": "#1c1c19",
+            "on-primary-container": "#858387",
+            "inverse-surface": "#31302d",
+            "on-error": "#ffffff",
+            "on-primary": "#ffffff",
+            "surface-variant": "#e5e2dd",
+            "primary-fixed-dim": "#c8c6ca",
+            "surface-container-low": "#f6f3ee",
+            "tertiary": "#000000",
+            "on-tertiary-container": "#ab7b31",
+            "on-secondary": "#ffffff",
+            "outline": "#77767b",
+            "on-secondary-fixed": "#002116",
+            "on-primary-fixed-variant": "#47464a",
+            "secondary": "#446557"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "gutter": "1.25rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem",
+            "margin": "1.5rem"
+          },
+          "fontFamily": {
+            "label-lg": ["Inter"],
+            "display-lg": ["Newsreader"],
+            "body-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-sm": ["Inter"],
+            "headline-lg": ["Newsreader"],
+            "display-lg-mobile": ["Newsreader"],
+            "kpi-figure": ["Inter"],
+            "headline-md": ["Newsreader"],
+            "label-md": ["Inter"],
+            "label-sm": ["Inter"]
+          },
+          "fontSize": {
+            "label-lg": ["13px", { "lineHeight": "18px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "display-lg": ["40px", { "lineHeight": "48px", "letterSpacing": "-0.02em", "fontWeight": "500" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-sm": ["18px", { "lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-lg": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.015em", "fontWeight": "500" }],
+            "display-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "500" }],
+            "kpi-figure": ["32px", { "lineHeight": "38px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-md": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "500" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .striped-bar {
+      background-image: repeating-linear-gradient(
+        45deg,
+        rgba(27, 27, 30, 0.14),
+        rgba(27, 27, 30, 0.14) 4px,
+        transparent 4px,
+        transparent 8px
+      );
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background min-h-screen antialiased selection:bg-primary-container selection:text-on-primary relative overflow-x-hidden">
+<!-- Soft Warm Alabaster Atmospheric Backdrop -->
+<div class="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
+<div class="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-tertiary-fixed/40 blur-3xl"></div>
+<div class="absolute top-1/3 -right-24 w-96 h-96 rounded-full bg-secondary-fixed/30 blur-3xl"></div>
+<div class="absolute -bottom-32 left-1/3 w-96 h-96 rounded-full bg-surface-container-highest/60 blur-3xl"></div>
+</div>
+<!-- Outer Translucent Frosted-Glass Window Frame -->
+<div class="max-w-7xl mx-auto my-space-md md:my-margin px-space-md md:px-margin">
+<div class="bg-surface-container-lowest/45 backdrop-blur-2xl border border-surface-container-lowest/70 rounded-xl shadow-2xl p-space-md md:p-space-lg">
+<!-- 1. Top Floating Glass Header -->
+<header class="bg-surface-container-lowest/70 backdrop-blur-xl border border-outline-variant/40 rounded-xl shadow-sm flex items-center justify-between px-space-lg py-space-md w-full mb-space-lg">
+<!-- Left: Brand mark and LEDGEROS wordmark -->
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center shadow-sm">
+<span class="material-symbols-outlined text-lg">account_balance</span>
+</div>
+<span class="font-headline-md text-headline-md text-on-surface tracking-widest font-semibold">LEDGEROS</span>
+</div>
+<!-- Center: Floating frosted pill navigation bar -->
+<nav aria-label="Primary Navigation" class="hidden lg:flex items-center gap-1 bg-surface-container-low/80 backdrop-blur-md p-1 rounded-full border border-outline-variant/30">
+<button class="nav-pill bg-primary-container text-on-primary font-label-lg text-label-lg px-space-md py-1.5 rounded-full transition-all duration-200 active:scale-95" data-nav-pill="">Overview</button>
+<button class="nav-pill text-on-surface-variant hover:bg-surface-container-high/60 hover:text-on-surface font-label-lg text-label-lg px-space-md py-1.5 rounded-full transition-all duration-200 active:scale-95" data-nav-pill="">Invoicing</button>
+<button class="nav-pill text-on-surface-variant hover:bg-surface-container-high/60 hover:text-on-surface font-label-lg text-label-lg px-space-md py-1.5 rounded-full transition-all duration-200 active:scale-95" data-nav-pill="">Client Portal</button>
+<button class="nav-pill text-on-surface-variant hover:bg-surface-container-high/60 hover:text-on-surface font-label-lg text-label-lg px-space-md py-1.5 rounded-full transition-all duration-200 active:scale-95" data-nav-pill="">Analytics</button>
+<button class="nav-pill text-on-surface-variant hover:bg-surface-container-high/60 hover:text-on-surface font-label-lg text-label-lg px-space-md py-1.5 rounded-full transition-all duration-200 active:scale-95" data-nav-pill="">Security</button>
+</nav>
+<!-- Right: Circular search icon button + Primary dark pill CTA -->
+<div class="flex items-center gap-space-sm">
+<button aria-label="Search workspace" class="w-10 h-10 rounded-full bg-surface-container-lowest/80 border border-outline-variant/40 text-on-surface-variant hover:bg-surface-container-high/60 hover:text-on-surface flex items-center justify-center transition-all duration-200 active:scale-95">
+<span class="material-symbols-outlined text-xl">search</span>
+</button>
+<a class="bg-primary-container text-on-primary font-label-lg text-label-lg pl-space-md pr-1.5 py-1.5 rounded-full flex items-center gap-space-sm hover:bg-inverse-surface transition-all duration-200 active:scale-95 shadow-sm" href="#workspace">
+<span>Open Workspace</span>
+<span class="w-7 h-7 rounded-full bg-surface-container-lowest text-primary flex items-center justify-center">
+<span class="material-symbols-outlined text-base">arrow_outward</span>
+</span>
+</a>
+</div>
+</header>
+<!-- Main Workspace Shell: Left Vertical Dock + Hero & Bento -->
+<div class="flex flex-col md:flex-row gap-gutter">
+<!-- 2. Left Vertical Floating Icon Dock -->
+<aside aria-label="Quick Dock" class="hidden md:flex flex-col items-center justify-between bg-surface-container-lowest/70 backdrop-blur-xl border border-outline-variant/40 rounded-full py-space-md px-2 w-16 shrink-0 shadow-sm self-stretch">
+<div class="flex flex-col items-center gap-space-sm">
+<button aria-label="Home" class="w-11 h-11 rounded-full bg-primary-container text-on-primary flex items-center justify-center transition-all duration-200 active:scale-95 shadow-sm">
+<span class="material-symbols-outlined text-xl" style="font-variation-settings: 'FILL' 1;">home</span>
+</button>
+<button aria-label="Dashboard Grid" class="w-11 h-11 rounded-full text-on-surface-variant hover:bg-surface-container-high/60 hover:text-on-surface flex items-center justify-center transition-all duration-200 active:scale-95">
+<span class="material-symbols-outlined text-xl">grid_view</span>
+</button>
+<button aria-label="Invoices" class="w-11 h-11 rounded-full text-on-surface-variant hover:bg-surface-container-high/60 hover:text-on-surface flex items-center justify-center transition-all duration-200 active:scale-95">
+<span class="material-symbols-outlined text-xl">receipt_long</span>
+</button>
+<button aria-label="Clients" class="w-11 h-11 rounded-full text-on-surface-variant hover:bg-surface-container-high/60 hover:text-on-surface flex items-center justify-center transition-all duration-200 active:scale-95">
+<span class="material-symbols-outlined text-xl">group</span>
+</button>
+<button aria-label="Messages" class="w-11 h-11 rounded-full text-on-surface-variant hover:bg-surface-container-high/60 hover:text-on-surface flex items-center justify-center transition-all duration-200 active:scale-95">
+<span class="material-symbols-outlined text-xl">chat_bubble_outline</span>
+</button>
+</div>
+<div class="flex flex-col items-center gap-space-sm pt-space-md border-t border-outline-variant/30">
+<img alt="Freelancer user profile avatar" class="w-10 h-10 rounded-full object-cover border border-outline-variant/50" data-alt="Minimalist editorial portrait of a creative studio founder in warm alabaster studio lighting, wearing a tailored charcoal blazer, calm and confident expression, soft architectural background with muted neutral tones matching a refined private wealth aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC8n84CThlwWzjhGdA4ZT55bx0T2FysCGqcd3PHCKyMP7lTpTkk-BA8VVGAnedG0vRG1DIDENg1-eoXFFcR2TYaF0PuEblpwAtRdw1BCD2dt2BK0PpnyWZAYHXkaOTqma0z9PtNOkb-zy4X0cgrhAhMwdqlqaH_GPtzL945cKxW8-D0YK-her1WGD5eGjDlkfzi5PosqosSgB462k4y4zbzf6fni3q0oUWdB_V4atr4HXrZSQAV8-OoftIyNz2eHA"/>
+<button aria-label="Quick Preview" class="w-10 h-10 rounded-full bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface flex items-center justify-center transition-all duration-200 active:scale-95">
+<span class="material-symbols-outlined text-lg">visibility</span>
+</button>
+</div>
+</aside>
+<!-- Right Main Canvas -->
+<main class="flex-1 flex flex-col gap-gutter">
+<!-- 3. Editorial Hero Section (2-Column Asymmetric Split) -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-center bg-surface-container-lowest/55 backdrop-blur-xl border border-outline-variant/40 rounded-xl p-space-lg md:p-space-xl shadow-sm">
+<!-- Left Column: Editorial Storytelling -->
+<div class="lg:col-span-6 flex flex-col items-start gap-space-md">
+<span class="font-label-sm text-label-sm text-on-surface-variant tracking-widest uppercase">
+                INVOICING — ANALYTICS — CLIENT PORTAL
+              </span>
+<h1 class="font-display-lg-mobile text-display-lg-mobile md:font-display-lg md:text-display-lg text-on-surface">
+                Finances That <em class="italic font-normal text-on-surface">Inspire</em>
+</h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant max-w-md">
+                A private financial operating system crafted for independent studios. Unify automated invoicing, real-time cashflow, and white-glove client billing in one calm workspace.
+              </p>
+<div class="flex flex-wrap items-center gap-space-md pt-space-sm">
+<a class="bg-primary-container text-on-primary font-label-lg text-label-lg px-space-lg py-3 rounded-full hover:bg-inverse-surface transition-all duration-200 active:scale-95 shadow-sm" href="#workspace">
+                  Enter Workspace
+                </a>
+<button class="bg-surface-container-lowest/80 backdrop-blur-md border border-outline-variant/50 text-on-surface font-label-lg text-label-lg pl-2 pr-space-md py-1.5 rounded-full flex items-center gap-space-sm hover:bg-surface-container-high/70 transition-all duration-200 active:scale-95" type="button">
+<span class="w-8 h-8 rounded-full bg-surface-container-high text-on-surface flex items-center justify-center">
+<span class="material-symbols-outlined text-lg" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</span>
+<span>Live Preview</span>
+</button>
+</div>
+</div>
+<!-- Right Column: Floating Glassmorphic Workspace Preview Collage -->
+<div class="lg:col-span-6 relative min-h-[340px] flex flex-col justify-center gap-space-md p-space-md rounded-xl bg-surface-container-low/60 border border-outline-variant/30 overflow-hidden">
+<!-- Subtle warm architectural studio background -->
+<div class="absolute inset-0 bg-cover bg-center opacity-25 pointer-events-none" data-alt="Softly blurred architectural studio interior bathed in warm natural alabaster sunlight, casting gentle geometric shadows across a travertine desk, minimalist and calm atmosphere with warm cream and charcoal neutral tones." style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDD8PDYi38oOp_YYgW21-14WVtUZhVTiNW-ynDxgybvwkRNyj5uiBg8lKuSeVOB4wfpZBsjfYGTaEnyaEC8GGwLioDCUj-of8B-iQMMh-YExXi78YuOfgrJSKKCELDN3fKYhuv94B1wr7zaLbYEs4KvQ5vLosuFwFF4IWdF9ec2eMo5gm21p77lZKCr3m5BKR2YRhZvc7RvkJL3QAKs4mzEVjMpKXUGWQ6m53EZSHfPIWr6vMg64m-_93cCGkpqgQ')"></div>
+<div class="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-space-md items-stretch">
+<!-- Dark Charcoal KPI Summary Card -->
+<div class="bg-primary-container/95 backdrop-blur-xl border border-outline/30 rounded-xl p-space-lg text-on-primary shadow-lg flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-inverse-primary uppercase">Net Retainer</span>
+<span class="bg-secondary-container/20 text-secondary-fixed font-label-sm text-label-sm px-2 py-0.5 rounded-full tabular-nums">+18.4%</span>
+</div>
+<div class="my-space-md">
+<div class="font-kpi-figure text-kpi-figure text-on-primary tabular-nums">$142,850</div>
+<p class="font-body-sm text-body-sm text-inverse-primary mt-1">Q3 Realized Revenue</p>
+</div>
+<div class="flex items-center justify-between pt-space-sm border-t border-outline/30">
+<span class="font-label-md text-label-md text-inverse-primary">Active Clients</span>
+<span class="font-label-lg text-label-lg text-on-primary tabular-nums">14</span>
+</div>
+</div>
+<!-- Striped Pill-Bar Cashflow Widget -->
+<div class="bg-surface-container-lowest/85 backdrop-blur-xl border border-outline-variant/40 rounded-xl p-space-lg shadow-sm flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">Cashflow Velocity</span>
+<span class="material-symbols-outlined text-on-surface-variant text-lg">trending_up</span>
+</div>
+<!-- Pill Bars: Solid = Realized, Striped = Projected -->
+<div class="flex items-end justify-between gap-2 h-24 my-space-sm pt-space-sm">
+<div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+<div class="w-full bg-primary-container rounded-full h-3/5"></div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">May</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+<div class="w-full bg-primary-container rounded-full h-4/5"></div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Jun</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+<div class="w-full bg-primary-container rounded-full h-full"></div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Jul</span>
+</div>
+<div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+<div class="w-full striped-bar border border-outline-variant/60 rounded-full h-5/6"></div>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Aug</span>
+</div>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>Solid: Realized</span>
+<span>Striped: Projected</span>
+</div>
+</div>
+</div>
+<!-- Clean Invoice Status Card -->
+<div class="relative z-10 bg-surface-container-lowest/90 backdrop-blur-xl border border-outline-variant/40 rounded-xl p-space-md shadow-sm flex flex-col gap-space-sm">
+<div class="flex items-center justify-between pb-space-xs border-b border-outline-variant/30">
+<span class="font-label-md text-label-md text-on-surface">Recent Studio Invoices</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Updated 2m ago</span>
+</div>
+<div class="flex items-center justify-between py-1">
+<div class="flex items-center gap-space-sm">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-body-md text-body-md text-on-surface font-medium">Atelier Nord — Retainer</span>
+</div>
+<div class="flex items-center gap-space-md">
+<span class="font-body-md text-body-md text-on-surface tabular-nums font-medium">$12,400.00</span>
+<span class="bg-secondary-container text-on-secondary-container font-label-sm text-label-sm px-2.5 py-0.5 rounded-full">Paid</span>
+</div>
+</div>
+<div class="flex items-center justify-between py-1 border-t border-outline-variant/20">
+<div class="flex items-center gap-space-sm">
+<span class="w-2 h-2 rounded-full bg-on-tertiary-fixed-variant"></span>
+<span class="font-body-md text-body-md text-on-surface font-medium">Vespera Labs — Phase II</span>
+</div>
+<div class="flex items-center gap-space-md">
+<span class="font-body-md text-body-md text-on-surface tabular-nums font-medium">$8,750.00</span>
+<span class="bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm px-2.5 py-0.5 rounded-full">Pending</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. Bottom 3-Column Bento Strip -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
+<!-- Left Bento Card: Featured Workflow -->
+<div class="lg:col-span-4 bg-surface-container-lowest/70 backdrop-blur-xl border border-outline-variant/40 rounded-xl p-space-lg shadow-sm flex flex-col justify-between gap-space-md">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Featured Workflow</span>
+<div class="flex items-center gap-1.5" id="workflow-dots">
+<span class="w-2 h-2 rounded-full bg-primary-container transition-all"></span>
+<span class="w-2 h-2 rounded-full bg-outline-variant/60 transition-all"></span>
+<span class="w-2 h-2 rounded-full bg-outline-variant/60 transition-all"></span>
+</div>
+</div>
+<div class="flex items-center gap-space-md">
+<img alt="Featured workflow thumbnail" class="w-20 h-16 rounded-lg object-cover border border-outline-variant/40 shrink-0" data-alt="Clean minimalist financial dashboard interface thumbnail showing crisp dark charcoal typography on warm alabaster glass cards, displaying automated billing schedules and client portal status badges in high-key studio lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAIBwZQhlfhvReW8Per9IIUorgO2p764992GrKZ1xLJ0jkQNrela2KT6yOxdLTrRGp9MKAi17C4NXzGLEVFflsdz6iagIPB926o6_0d3UQPhoGpCKzZWyXZoQ83Zihrxl-Q-jsi2KhocL7VxaBNpNVJNvuHwwFmfF4sY58JRwymc4WCxa__9OHlM05qa0OYZSifDiP8ZYYm9zeytBo5Sv7XyGPSyU5i6eSQ1jqrzs5TZKk4_dPe3JddQFX8jWE-Qg"/>
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface" id="workflow-title">Automated Billing &amp; Client Portal</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Recurring retainers &amp; one-click links</p>
+</div>
+</div>
+<div class="flex items-center justify-end gap-space-sm pt-space-xs">
+<button aria-label="Previous workflow" class="w-9 h-9 rounded-full bg-surface-container-lowest/80 border border-outline-variant/40 text-on-surface hover:bg-surface-container-high flex items-center justify-center transition-all duration-200 active:scale-95" id="prev-workflow">
+<span class="material-symbols-outlined text-lg">arrow_back</span>
+</button>
+<button aria-label="Next workflow" class="w-9 h-9 rounded-full bg-surface-container-lowest/80 border border-outline-variant/40 text-on-surface hover:bg-surface-container-high flex items-center justify-center transition-all duration-200 active:scale-95" id="next-workflow">
+<span class="material-symbols-outlined text-lg">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Center Bento Card: Frosted Glass Metrics Strip -->
+<div class="lg:col-span-5 bg-surface-container-lowest/70 backdrop-blur-xl border border-outline-variant/40 rounded-xl p-space-lg shadow-sm grid grid-cols-3 gap-space-md items-center">
+<div class="flex flex-col gap-1 pr-space-sm border-r border-outline-variant/30">
+<span class="font-headline-lg text-headline-lg text-on-surface tabular-nums">100%</span>
+<span class="font-label-md text-label-md text-on-surface-variant">Real-Time Ledger</span>
+</div>
+<div class="flex flex-col gap-1 pr-space-sm border-r border-outline-variant/30">
+<span class="font-headline-lg text-headline-lg text-on-surface tabular-nums">2-Role</span>
+<span class="font-label-md text-label-md text-on-surface-variant">Isolation</span>
+</div>
+<div class="flex flex-col gap-1">
+<span class="font-headline-lg text-headline-lg text-on-surface">Instant</span>
+<span class="font-label-md text-label-md text-on-surface-variant">PDF &amp; Portal</span>
+</div>
+</div>
+<!-- Right Bento Card: Dark Charcoal Glass -->
+<a class="lg:col-span-3 bg-primary-container/95 backdrop-blur-xl border border-outline/30 rounded-xl p-space-lg text-on-primary shadow-lg flex flex-col justify-between group hover:bg-inverse-surface transition-all duration-200" href="#workspace">
+<div class="flex items-start justify-between gap-space-sm">
+<h2 class="font-headline-md text-headline-md text-on-primary">Bring Your Practice Into Focus</h2>
+<span class="w-9 h-9 rounded-full bg-surface-container-lowest/15 border border-outline/40 text-on-primary flex items-center justify-center shrink-0 group-hover:bg-surface-container-lowest group-hover:text-primary transition-all duration-200">
+<span class="material-symbols-outlined text-lg">arrow_outward</span>
+</span>
+</div>
+<p class="font-body-sm text-body-sm text-inverse-primary mt-space-md">
+                Launch your private studio ledger in under two minutes.
+              </p>
+</a>
+</section>
+</main>
+</div>
+</div>
+</div>
+<script>
+    // Interactive Top Pill Navigation
+    const navPills = document.querySelectorAll('[data-nav-pill]');
+    navPills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        navPills.forEach(p => {
+          p.classList.remove('bg-primary-container', 'text-on-primary');
+          p.classList.add('text-on-surface-variant', 'hover:bg-surface-container-high/60', 'hover:text-on-surface');
+        });
+        pill.classList.add('bg-primary-container', 'text-on-primary');
+        pill.classList.remove('text-on-surface-variant', 'hover:bg-surface-container-high/60', 'hover:text-on-surface');
+      });
+    });
+
+    // Featured Workflow Carousel
+    const workflows = [
+      "Automated Billing & Client Portal",
+      "Real-Time Cashflow Forecasting",
+      "Tax-Ready Expense Categorization"
+    ];
+    let currentWorkflow = 0;
+    const workflowTitle = document.getElementById('workflow-title');
+    const workflowDots = document.getElementById('workflow-dots').children;
+
+    function updateWorkflow() {
+      workflowTitle.textContent = workflows[currentWorkflow];
+      Array.from(workflowDots).forEach((dot, idx) => {
+        if (idx === currentWorkflow) {
+          dot.classList.remove('bg-outline-variant/60');
+          dot.classList.add('bg-primary-container');
+        } else {
+          dot.classList.remove('bg-primary-container');
+          dot.classList.add('bg-outline-variant/60');
+        }
+      });
+    }
+
+    document.getElementById('prev-workflow').addEventListener('click', () => {
+      currentWorkflow = (currentWorkflow - 1 + workflows.length) % workflows.length;
+      updateWorkflow();
+    });
+
+    document.getElementById('next-workflow').addEventListener('click', () => {
+      currentWorkflow = (currentWorkflow + 1) % workflows.length;
+      updateWorkflow();
+    });
+  </script>
+</body></html>

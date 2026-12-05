@@ -1,0 +1,313 @@
+import { z } from "zod";
+import { and, asc, desc, eq } from "drizzle-orm";
+import { ensureDbReady, schema } from "@/db";
+import { requireProjectParticipant } from "@/lib/auth";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api";
+
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const { project, role } = await requireProjectParticipant(id);
+    const db = await ensureDbReady();
+
+    const [clientRow, milestones, allTasks, updates, allFiles] = await Promise.all([
+      db.select().from(schema.clients).where(eq(schema.clients.id, project.clientId)).limit(1),
+      db
+        .select()
+        .from(schema.projectMilestones)
+        .where(eq(schema.projectMilestones.projectId, project.id))
+        .orderBy(asc(schema.projectMilestones.sortOrder), asc(schema.projectMilestones.createdAt)),
+      db
+        .select()
+        .from(schema.projectTasks)
+        .where(eq(schema.projectTasks.projectId, project.id))
+        .orderBy(asc(schema.projectTasks.createdAt)),
+      db
+        .select()
+        .from(schema.projectUpdates)
+        .where(eq(schema.projectUpdates.projectId, project.id))
+        .orderBy(desc(schema.projectUpdates.createdAt)),
+      db
+        .select()
+        .from(schema.projectFiles)
+        .where(eq(schema.projectFiles.projectId, project.id))
+        .orderBy(desc(schema.projectFiles.createdAt)),
+    ]);
+
+    const tasks = role === "client" ? allTasks.filter((t) => t.clientVisible) : allTasks;
+    const files = role === "client" ? allFiles.filter((f) => f.clientVisible) : allFiles;
+
+    return jsonOk({
+      project,
+      client: clientRow[0] ?? null,
+      milestones,
+      tasks,
+      updates,
+      files,
+      role,
+    });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+const actionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("update_project"),
+    status: z.enum(["active", "in_review", "completed", "archived"]).optional(),
+    progressPercent: z.number().int().min(0).max(100).optional(),
+  }),
+  z.object({
+    action: z.literal("create_milestone"),
+    title: z.string().min(1).max(200),
+    description: z.string().optional(),
+    dueDate: z.string().nullable().optional(),
+    amount: z.union([z.number(), z.string()]).nullable().optional(),
+  }),
+  z.object({
+    action: z.literal("request_milestone_approval"),
+    milestoneId: z.string().uuid(),
+  }),
+  z.object({
+    action: z.literal("client_milestone_decision"),
+    milestoneId: z.string().uuid(),
+    decision: z.enum(["approved", "changes_requested"]),
+    note: z.string().optional(),
+  }),
+  z.object({
+    action: z.literal("create_task"),
+    title: z.string().min(1).max(255),
+    milestoneId: z.string().uuid().nullable().optional(),
+    clientVisible: z.boolean().default(true),
+  }),
+  z.object({
+    action: z.literal("update_task_status"),
+    taskId: z.string().uuid(),
+    status: z.enum(["todo", "in_progress", "done"]),
+  }),
+  z.object({
+    action: z.literal("post_update"),
+    title: z.string().min(1).max(200),
+    body: z.string().min(1),
+    updateType: z.enum(["progress", "revision_request"]).default("progress"),
+  }),
+  z.object({
+    action: z.literal("confirm_completion"),
+    rating: z.number().int().min(1).max(5).optional(),
+    feedback: z.string().optional(),
+  }),
+]);
+
+export async function POST(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const { user, project, business, role } = await requireProjectParticipant(id);
+    const body = await req.json();
+    const input = actionSchema.parse(body);
+    const db = await ensureDbReady();
+
+    // Enforce owner-only actions
+    if (
+      [
+        "update_project",
+        "create_milestone",
+        "request_milestone_approval",
+        "create_task",
+        "update_task_status",
+      ].includes(input.action) &&
+      role !== "owner"
+    ) {
+      return jsonError("Forbidden: Only the freelancer owner can perform this action", 403);
+    }
+
+    if (input.action === "update_project") {
+      const [updated] = await db
+        .update(schema.projects)
+        .set({
+          ...(input.status ? { status: input.status } : {}),
+          ...(input.progressPercent !== undefined ? { progressPercent: input.progressPercent } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.projects.id, project.id))
+        .returning();
+      return jsonOk({ project: updated });
+    }
+
+    if (input.action === "create_milestone") {
+      const [ms] = await db
+        .insert(schema.projectMilestones)
+        .values({
+          projectId: project.id,
+          title: input.title.trim(),
+          description: input.description?.trim() || null,
+          dueDate: input.dueDate ? new Date(input.dueDate) : null,
+          amount: input.amount ? String(input.amount) : null,
+          status: "pending",
+        })
+        .returning();
+      return jsonOk({ milestone: ms }, 201);
+    }
+
+    if (input.action === "request_milestone_approval") {
+      const [ms] = await db
+        .update(schema.projectMilestones)
+        .set({ status: "awaiting_approval" })
+        .where(
+          and(
+            eq(schema.projectMilestones.id, input.milestoneId),
+            eq(schema.projectMilestones.projectId, project.id)
+          )
+        )
+        .returning();
+
+      // Notify linked client user
+      const [clientUser] = await db
+        .select()
+        .from(schema.users)
+        .where(eq(schema.users.clientId, project.clientId))
+        .limit(1);
+      if (clientUser && ms) {
+        await db.insert(schema.notifications).values({
+          userId: clientUser.id,
+          businessId: business.id,
+          type: "milestone_approval_requested",
+          title: `Milestone ready for review: ${ms.title}`,
+          message: `Please review and approve milestone "${ms.title}" on project ${project.name}.`,
+          linkUrl: `/client/projects/${project.id}`,
+        });
+      }
+      return jsonOk({ milestone: ms });
+    }
+
+    if (input.action === "client_milestone_decision") {
+      if (role !== "client") {
+        return jsonError("Only the assigned client can approve or request changes", 403);
+      }
+      const now = new Date();
+      const [ms] = await db
+        .update(schema.projectMilestones)
+        .set({
+          status: input.decision,
+          approvalNote: input.note || null,
+          approvedAt: input.decision === "approved" ? now : null,
+        })
+        .where(
+          and(
+            eq(schema.projectMilestones.id, input.milestoneId),
+            eq(schema.projectMilestones.projectId, project.id)
+          )
+        )
+        .returning();
+
+      await db.insert(schema.projectUpdates).values({
+        projectId: project.id,
+        authorUserId: user.id,
+        title:
+          input.decision === "approved"
+            ? `Milestone Approved: ${ms?.title || ""}`
+            : `Changes Requested: ${ms?.title || ""}`,
+        body: input.note || (input.decision === "approved" ? "Client approved milestone." : "Client requested revisions."),
+        updateType: input.decision === "approved" ? "milestone_approval" : "revision_request",
+      });
+
+      await db.insert(schema.notifications).values({
+        userId: business.userId,
+        businessId: business.id,
+        type: "milestone_decision",
+        title: `${input.decision === "approved" ? "Milestone Approved" : "Revision Requested"}`,
+        message: `${ms?.title || "Milestone"} on ${project.name}: ${input.note || input.decision}`,
+        linkUrl: `/app/projects/${project.id}`,
+      });
+
+      return jsonOk({ milestone: ms });
+    }
+
+    if (input.action === "create_task") {
+      const [task] = await db
+        .insert(schema.projectTasks)
+        .values({
+          projectId: project.id,
+          milestoneId: input.milestoneId || null,
+          title: input.title.trim(),
+          clientVisible: input.clientVisible,
+        })
+        .returning();
+      return jsonOk({ task }, 201);
+    }
+
+    if (input.action === "update_task_status") {
+      const [task] = await db
+        .update(schema.projectTasks)
+        .set({ status: input.status })
+        .where(
+          and(
+            eq(schema.projectTasks.id, input.taskId),
+            eq(schema.projectTasks.projectId, project.id)
+          )
+        )
+        .returning();
+      return jsonOk({ task });
+    }
+
+    if (input.action === "post_update") {
+      const [update] = await db
+        .insert(schema.projectUpdates)
+        .values({
+          projectId: project.id,
+          authorUserId: user.id,
+          title: input.title.trim(),
+          body: input.body.trim(),
+          updateType: role === "client" ? "revision_request" : input.updateType,
+        })
+        .returning();
+
+      if (role === "client") {
+        await db.insert(schema.notifications).values({
+          userId: business.userId,
+          businessId: business.id,
+          type: "client_feedback",
+          title: `Feedback on ${project.name}`,
+          message: `${input.title}: ${input.body.slice(0, 140)}`,
+          linkUrl: `/app/projects/${project.id}`,
+        });
+      }
+      return jsonOk({ update }, 201);
+    }
+
+    // confirm_completion
+    if (role !== "client") {
+      return jsonError("Only the assigned client can confirm project completion", 403);
+    }
+    const now = new Date();
+    const [updated] = await db
+      .update(schema.projects)
+      .set({
+        status: "completed",
+        progressPercent: 100,
+        completedConfirmedAt: now,
+        clientRating: input.rating ?? null,
+        clientFeedback: input.feedback ?? null,
+        updatedAt: now,
+      })
+      .where(eq(schema.projects.id, project.id))
+      .returning();
+
+    await db.insert(schema.projectUpdates).values({
+      projectId: project.id,
+      authorUserId: user.id,
+      title: "Project Completion Confirmed",
+      body: input.feedback || "Client confirmed project completion.",
+      updateType: "completion",
+    });
+
+    return jsonOk({ project: updated });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}

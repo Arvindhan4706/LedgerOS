@@ -1,0 +1,10 @@
+{
+  "projectId": "16916590776487709455",
+  "designSystemId": "assets/1095052911104383160",
+  "screens": {
+    "dashboard": "870c2cf93ce846a7845f51530bb660f1",
+    "invoice_workspace": "f3e0228c75e14abb948d43b5c68a17fe",
+    "client_profile": "aec5daed2dd345b6a9414d68ab7d8fa3",
+    "analytics_reports": "bf226eafbc1c4c6daa0c667753a7275e"
+  }
+}

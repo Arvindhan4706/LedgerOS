@@ -1,0 +1,107 @@
+import { z } from "zod";
+import { and, eq, gt, isNull } from "drizzle-orm";
+import { ensureDbReady, schema } from "@/db";
+import { SYSTEM_CONFIG } from "@/lib/config";
+import { generateToken, hashPassword, hashToken, verifyPassword } from "@/lib/crypto";
+import { getAuthContext } from "@/lib/auth";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api";
+import { sendEmail } from "@/lib/email";
+
+const actionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("request_reset"), email: z.string().email() }),
+  z.object({
+    action: z.literal("reset"),
+    token: z.string().min(10),
+    newPassword: z.string().min(SYSTEM_CONFIG.security.passwordMinLength).max(128),
+  }),
+  z.object({
+    action: z.literal("change"),
+    currentPassword: z.string().min(1),
+    newPassword: z.string().min(SYSTEM_CONFIG.security.passwordMinLength).max(128),
+  }),
+]);
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const input = actionSchema.parse(body);
+    const db = await ensureDbReady();
+    const now = new Date();
+
+    if (input.action === "request_reset") {
+      const email = input.email.trim().toLowerCase();
+      const [user] = await db.select().from(schema.users).where(eq(schema.users.email, email)).limit(1);
+      if (user) {
+        const rawToken = generateToken(32);
+        await db.insert(schema.verificationTokens).values({
+          userId: user.id,
+          tokenType: "password_reset",
+          tokenHash: hashToken(rawToken),
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        });
+        const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+        await sendEmail(
+          {
+            to: email,
+            subject: "Reset your LedgerOS password",
+            html: `<p>Reset your password: <a href="${appUrl}/reset-password?token=${rawToken}">Reset Password</a></p>`,
+          },
+          db
+        );
+      }
+      return jsonOk({ ok: true });
+    }
+
+    if (input.action === "reset") {
+      const tokenHash = hashToken(input.token);
+      const [record] = await db
+        .select()
+        .from(schema.verificationTokens)
+        .where(
+          and(
+            eq(schema.verificationTokens.tokenHash, tokenHash),
+            eq(schema.verificationTokens.tokenType, "password_reset"),
+            isNull(schema.verificationTokens.consumedAt),
+            gt(schema.verificationTokens.expiresAt, now)
+          )
+        )
+        .limit(1);
+
+      if (!record) return jsonError("Invalid or expired reset token", 400);
+
+      const passwordHash = await hashPassword(input.newPassword);
+      await db.transaction(async (tx) => {
+        await tx
+          .update(schema.verificationTokens)
+          .set({ consumedAt: now })
+          .where(eq(schema.verificationTokens.id, record.id));
+        await tx
+          .update(schema.users)
+          .set({ passwordHash, updatedAt: now })
+          .where(eq(schema.users.id, record.userId));
+        await tx
+          .update(schema.sessions)
+          .set({ revokedAt: now })
+          .where(eq(schema.sessions.userId, record.userId));
+      });
+      return jsonOk({ ok: true });
+    }
+
+    const ctx = await getAuthContext(db);
+    if (!ctx) return jsonError("Unauthorized", 401);
+    if (!ctx.user.passwordHash) return jsonError("Password login is not enabled", 400);
+
+    const valid = await verifyPassword(input.currentPassword, ctx.user.passwordHash);
+    if (!valid) return jsonError("Current password is incorrect", 400);
+
+    const passwordHash = await hashPassword(input.newPassword);
+    await db
+      .update(schema.users)
+      .set({ passwordHash, updatedAt: now })
+      .where(eq(schema.users.id, ctx.user.id));
+
+    return jsonOk({ ok: true });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
