@@ -30,9 +30,9 @@ export function getDb(): AppDatabase {
   }
 
   const databaseUrl = process.env.DATABASE_URL?.trim();
-  const driver = process.env.DB_DRIVER?.trim() || (databaseUrl ? "pg" : "pglite");
+  const driver = (process.env.DB_DRIVER?.trim() || (databaseUrl ? "pg" : "pglite")).toLowerCase();
 
-  if (driver === "pg" && databaseUrl) {
+  if ((driver === "pg" || driver === "postgres") && databaseUrl) {
     const pool = new Pool({ connectionString: databaseUrl });
     globalThis.__ledgerPool = pool;
     const db = drizzlePg(pool, { schema });
