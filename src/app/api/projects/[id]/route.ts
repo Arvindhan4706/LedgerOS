@@ -36,7 +36,15 @@ export async function GET(
         .where(eq(schema.projectFiles.projectId, project.id))
         .orderBy(desc(schema.projectFiles.createdAt)),
       db
-        .select()
+        .select({
+          id: schema.projectLinks.id,
+          projectId: schema.projectLinks.projectId,
+          addedByUserId: schema.projectLinks.addedByUserId,
+          title: schema.projectLinks.title,
+          url: schema.projectLinks.url,
+          clientVisible: schema.projectLinks.clientVisible,
+          createdAt: schema.projectLinks.createdAt,
+        })
         .from(schema.projectLinks)
         .where(eq(schema.projectLinks.projectId, project.id))
         .orderBy(desc(schema.projectLinks.createdAt)),
@@ -44,7 +52,15 @@ export async function GET(
 
     const tasks = role === "client" ? allTasks.filter((t) => t.clientVisible) : allTasks;
     const files = role === "client" ? allFiles.filter((f) => f.clientVisible) : allFiles;
-    const links = role === "client" ? allLinks.filter((l) => l.clientVisible) : allLinks;
+    const links =
+      role === "client"
+        ? allLinks
+            .filter((l) => l.clientVisible)
+            .map((l) => ({
+              ...l,
+              url: null,
+            }))
+        : allLinks;
 
     return jsonOk({
       project,

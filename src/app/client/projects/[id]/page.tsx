@@ -146,7 +146,12 @@ function ClientProjectDetailInner({ projectId }: { projectId: string }) {
             <p className="text-xs text-slate-400">The live preview will appear here when it is ready.</p>
           ) : (
             <div className="overflow-hidden rounded-2xl border border-black/10 dark:border-white/10 bg-white">
-              <iframe src={data.links[0].url} title="Live application preview" className="w-full h-[520px] border-0" />
+              <iframe
+                src={data.links[0]?.id ? `/api/client-portal/prototype/${data.links[0].id}` : undefined}
+                title="Live application preview"
+                sandbox="allow-scripts allow-forms allow-same-origin"
+                className="w-full h-[520px] border-0"
+              />
             </div>
           )}
           {data.links.length > 0 && (
@@ -155,7 +160,11 @@ function ClientProjectDetailInner({ projectId }: { projectId: string }) {
               {data.links.map((l) => (
                 <div key={l.id} className="flex items-center justify-between gap-2 text-xs">
                   <span className="truncate">{l.title}</span>
-                  <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-[#8b6b4a] font-semibold shrink-0">Open</a>
+                  {l.url ? (
+                    <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-[#8b6b4a] font-semibold shrink-0">Open</a>
+                  ) : (
+                    <span className="text-[11px] text-emerald-600 font-semibold shrink-0">Embedded</span>
+                  )}
                 </div>
               ))}
             </div>

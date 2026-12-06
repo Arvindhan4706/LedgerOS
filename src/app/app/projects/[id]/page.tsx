@@ -209,7 +209,7 @@ function OwnerProjectDetailInner({ projectId }: { projectId: string }) {
                     <button type="submit" className="text-xs font-semibold">Save</button>
                   </form>
                 ) : <span className={`flex-1 ${t.status === "done" ? "line-through text-slate-400" : ""}`}>{t.title}</span>}
-                {editingTaskId !== t.id && <button type="button" onClick={() => { setEditingTaskId(t.id); setEditingTaskTitle(t.title); }} className="text-xs text-[#8b6b4a]">Edit</button>}
+                {editingTaskId !== t.id && <button type="button" onClick={() => { setEditingTaskId(t.id ?? null); setEditingTaskTitle(t.title ?? ""); }} className="text-xs text-[#8b6b4a]">Edit</button>}
                 <button type="button" onClick={() => { if (confirm("Delete this task?")) postAction({ action: "delete_task", taskId: t.id }); }} className="text-xs text-rose-600">Delete</button>
               </li>
             ))}

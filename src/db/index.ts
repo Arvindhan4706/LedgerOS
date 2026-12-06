@@ -23,6 +23,8 @@ declare global {
   var __ledgerMigratedPromise: Promise<void> | undefined;
   var __ledgerCompatibilityPromise: Promise<void> | undefined;
   // eslint-disable-next-line no-var
+  var __ledgerCompatibilityVersion: number | undefined;
+  // eslint-disable-next-line no-var
   var __ledgerOwnerSeeded: boolean | undefined;
 }
 
@@ -70,7 +72,8 @@ export async function ensureDbReady(): Promise<AppDatabase> {
   if (globalThis.__ledgerMigratedPromise) {
     await globalThis.__ledgerMigratedPromise;
   }
-  if (!globalThis.__ledgerCompatibilityPromise) {
+  if (!globalThis.__ledgerCompatibilityPromise || globalThis.__ledgerCompatibilityVersion !== 2) {
+    globalThis.__ledgerCompatibilityVersion = 2;
     globalThis.__ledgerCompatibilityPromise = ensureCompatibilitySchema(db);
   }
   await globalThis.__ledgerCompatibilityPromise;
