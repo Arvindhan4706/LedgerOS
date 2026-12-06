@@ -2,10 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { FileText, Plus, Search, Copy, Trash2, Download } from "lucide-react";
+import { FileText, Plus, Search, Copy, Trash2, Download, Edit2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, StatusBadge } from "@/components/UiPrimitives";
 import { formatMoney } from "@/lib/finance";
+import { toDateKey } from "@/lib/date";
 
 interface InvoiceRow {
   id: string;
@@ -141,10 +142,10 @@ function InvoicesListInner({ business }: { business: ActiveBusiness }) {
                     </td>
                     <td className="py-3 px-4">{inv.clientName}</td>
                     <td className="py-3 px-4 text-xs text-slate-500 tabular-nums">
-                      {new Date(inv.issueDate).toISOString().slice(0, 10)}
+                      {toDateKey(inv.issueDate)}
                     </td>
                     <td className="py-3 px-4 text-xs text-slate-500 tabular-nums">
-                      {new Date(inv.dueDate).toISOString().slice(0, 10)}
+                      {toDateKey(inv.dueDate)}
                     </td>
                     <td className="py-3 px-4 text-right font-mono-num font-semibold">
                       {formatMoney(inv.grandTotal, inv.currency)}
@@ -175,14 +176,23 @@ function InvoicesListInner({ business }: { business: ActiveBusiness }) {
                           <Copy className="w-4 h-4" />
                         </button>
                         {inv.status === "draft" && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteDraft(inv.id)}
-                            title="Delete draft"
-                            className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <>
+                            <Link
+                              href={`/app/invoices/${inv.id}/edit`}
+                              title="Edit draft"
+                              className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDraft(inv.id)}
+                              title="Delete draft"
+                              className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </td>

@@ -119,10 +119,12 @@ export async function GET(req: Request) {
     const netProfit = totalIncome.minus(totalExpenses);
 
     // Calendar Events (Due Dates + Payments)
+    // Dates are returned as raw ISO timestamps so the client can format them
+    // in the viewer's local timezone (server timezone ≠ user timezone).
     const calendarEvents = [
       ...invList.map((inv) => ({
         id: `due-${inv.id}`,
-        date: new Date(inv.dueDate).toISOString().slice(0, 10),
+        date: inv.dueDate instanceof Date ? inv.dueDate.toISOString() : String(inv.dueDate),
         type: Number(inv.balanceDue) > 0 && new Date(inv.dueDate) < now ? "overdue" : "due_date",
         title: `${inv.invoiceNumber} — ${clientMap.get(inv.clientId) || "Client"}`,
         amount: inv.balanceDue,
@@ -131,7 +133,7 @@ export async function GET(req: Request) {
       })),
       ...payList.slice(0, 20).map((p) => ({
         id: `pay-${p.id}`,
-        date: new Date(p.paidAt).toISOString().slice(0, 10),
+        date: p.paidAt instanceof Date ? p.paidAt.toISOString() : String(p.paidAt),
         type: "payment",
         title: `Payment (${p.paymentMethod})`,
         amount: p.amount,

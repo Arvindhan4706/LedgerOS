@@ -5,6 +5,7 @@ import { CreditCard } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { AlertBanner, EmptyState, StatusBadge } from "@/components/UiPrimitives";
 import { formatMoney } from "@/lib/finance";
+import { toDateKey } from "@/lib/date";
 
 interface PaymentRow {
   id: string;
@@ -58,7 +59,7 @@ function PaymentsInner({ business }: { business: ActiveBusiness }) {
               {payments.map((p) => (
                 <tr key={p.id}>
                   <td className="py-3 px-5 text-xs tabular-nums">
-                    {new Date(p.paidAt).toISOString().slice(0, 10)}
+                    {toDateKey(p.paidAt)}
                   </td>
                   <td className="py-3 px-4 font-mono text-xs">{p.invoiceNumber || "Advance"}</td>
                   <td className="py-3 px-4">{p.clientName || "—"}</td>

@@ -3,6 +3,7 @@ import { drizzle as drizzlePglite, PgliteDatabase } from "drizzle-orm/pglite";
 import { migrate as migratePglite } from "drizzle-orm/pglite/migrator";
 import { drizzle as drizzlePg, NodePgDatabase } from "drizzle-orm/node-postgres";
 import { eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { Pool } from "pg";
 import bcrypt from "bcryptjs";
 import * as schema from "./schema";
@@ -20,6 +21,7 @@ declare global {
   var __ledgerPool: Pool | undefined;
   // eslint-disable-next-line no-var
   var __ledgerMigratedPromise: Promise<void> | undefined;
+  var __ledgerCompatibilityPromise: Promise<void> | undefined;
   // eslint-disable-next-line no-var
   var __ledgerOwnerSeeded: boolean | undefined;
 }
@@ -68,10 +70,37 @@ export async function ensureDbReady(): Promise<AppDatabase> {
   if (globalThis.__ledgerMigratedPromise) {
     await globalThis.__ledgerMigratedPromise;
   }
+  if (!globalThis.__ledgerCompatibilityPromise) {
+    globalThis.__ledgerCompatibilityPromise = ensureCompatibilitySchema(db);
+  }
+  await globalThis.__ledgerCompatibilityPromise;
   if (!globalThis.__ledgerOwnerSeeded) {
     await ensureEnvOwnerSeeded(db);
   }
   return db;
+}
+
+// Older Supabase databases can have a migration journal that already contains
+// the project-links migration while the table itself is missing. Keep startup
+// compatible and repair that partial state safely.
+async function ensureCompatibilitySchema(db: AppDatabase) {
+  await (db as any).execute(sql`
+    CREATE TABLE IF NOT EXISTS "project_links" (
+      "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+      "project_id" uuid NOT NULL REFERENCES "projects"("id") ON DELETE cascade,
+      "added_by_user_id" uuid REFERENCES "users"("id") ON DELETE set null,
+      "title" varchar(200) NOT NULL,
+      "url" text NOT NULL,
+      "client_visible" boolean DEFAULT true NOT NULL,
+      "created_at" timestamp with time zone DEFAULT now() NOT NULL
+    )
+  `);
+  await (db as any).execute(sql`
+    CREATE INDEX IF NOT EXISTS "project_links_project_idx" ON "project_links" ("project_id")
+  `);
+  await (db as any).execute(sql`
+    ALTER TABLE "project_links" ADD COLUMN IF NOT EXISTS "client_details_visible" boolean DEFAULT false NOT NULL
+  `);
 }
 
 async function ensureEnvOwnerSeeded(db: AppDatabase) {

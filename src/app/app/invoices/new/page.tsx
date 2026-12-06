@@ -7,6 +7,7 @@ import { ArrowLeft, Plus, Trash2, Package, Bookmark } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { AlertBanner, Modal } from "@/components/UiPrimitives";
 import { computeInvoiceTotals, formatMoney, type DiscountType } from "@/lib/finance";
+import { dateKeyAfter, todayKey } from "@/lib/date";
 
 interface ClientOpt {
   id: string;
@@ -44,11 +45,8 @@ function NewInvoiceInner({ business }: { business: ActiveBusiness }) {
   const [templateId, setTemplateId] = useState("");
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [title, setTitle] = useState("");
-  const [issueDate, setIssueDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [dueDate, setDueDate] = useState(() => {
-    const days = business.defaultPaymentTermsDays ?? 14;
-    return new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
-  });
+  const [issueDate, setIssueDate] = useState(() => todayKey());
+  const [dueDate, setDueDate] = useState(() => dateKeyAfter(business.defaultPaymentTermsDays ?? 14));
   const [currency, setCurrency] = useState(business.defaultCurrency || "");
   const [discountType, setDiscountType] = useState<DiscountType | "">("");
   const [discountValue, setDiscountValue] = useState("0");

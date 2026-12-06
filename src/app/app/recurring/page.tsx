@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Repeat, Plus, Play } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { AlertBanner, EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
+import { toDateKey, todayKey } from "@/lib/date";
 
 interface ScheduleRow {
   id: string;
@@ -22,7 +23,7 @@ function RecurringInner({ business }: { business: ActiveBusiness }) {
   const [title, setTitle] = useState("");
   const [clientId, setClientId] = useState("");
   const [frequency, setFrequency] = useState<"weekly" | "monthly" | "quarterly" | "yearly">("monthly");
-  const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [startDate, setStartDate] = useState(() => todayKey());
   const [currency, setCurrency] = useState(business.defaultCurrency || "");
   const [desc, setDesc] = useState("");
   const [price, setPrice] = useState("0");
@@ -131,7 +132,7 @@ function RecurringInner({ business }: { business: ActiveBusiness }) {
                   <td className="py-3 px-4">{s.clientName}</td>
                   <td className="py-3 px-4 capitalize text-xs">{s.frequency}</td>
                   <td className="py-3 px-4 text-xs tabular-nums">
-                    {new Date(s.nextRunAt).toISOString().slice(0, 10)}
+                    {toDateKey(s.nextRunAt)}
                   </td>
                   <td className="py-3 px-4">
                     <StatusBadge status={s.status} />

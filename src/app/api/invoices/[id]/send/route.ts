@@ -6,6 +6,7 @@ import { generateToken, hashToken } from "@/lib/crypto";
 import { sendEmail } from "@/lib/email";
 import { formatMoney } from "@/lib/finance";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api";
+import { toDateKey } from "@/lib/date";
 
 const sendSchema = z.object({
   businessId: z.string().uuid(),
@@ -55,7 +56,7 @@ export async function POST(
         html: `
           <p>Hello ${client?.name || ""},</p>
           <p>${input.message || `Please find your invoice ${invoice.invoiceNumber} for ${formatMoney(invoice.grandTotal, invoice.currency)}.`}</p>
-          <p>Due Date: ${new Date(invoice.dueDate).toISOString().slice(0, 10)}</p>
+          <p>Due Date: ${toDateKey(invoice.dueDate)}</p>
           <p><a href="${shareUrl}">View & Pay Invoice Online</a></p>
         `,
       },

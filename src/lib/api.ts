@@ -11,6 +11,7 @@ export function jsonError(message: string, status = 400, details?: unknown) {
 }
 
 export function handleApiError(err: unknown) {
+  console.error("[API error]", err);
   if (err instanceof AuthError) {
     return jsonError(err.message, err.status);
   }

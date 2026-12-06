@@ -13,7 +13,7 @@ export async function GET(
     const { project, role } = await requireProjectParticipant(id);
     const db = await ensureDbReady();
 
-    const [clientRow, milestones, allTasks, updates, allFiles] = await Promise.all([
+    const [clientRow, milestones, allTasks, updates, allFiles, allLinks] = await Promise.all([
       db.select().from(schema.clients).where(eq(schema.clients.id, project.clientId)).limit(1),
       db
         .select()
@@ -35,10 +35,16 @@ export async function GET(
         .from(schema.projectFiles)
         .where(eq(schema.projectFiles.projectId, project.id))
         .orderBy(desc(schema.projectFiles.createdAt)),
+      db
+        .select()
+        .from(schema.projectLinks)
+        .where(eq(schema.projectLinks.projectId, project.id))
+        .orderBy(desc(schema.projectLinks.createdAt)),
     ]);
 
     const tasks = role === "client" ? allTasks.filter((t) => t.clientVisible) : allTasks;
     const files = role === "client" ? allFiles.filter((f) => f.clientVisible) : allFiles;
+    const links = role === "client" ? allLinks.filter((l) => l.clientVisible) : allLinks;
 
     return jsonOk({
       project,
@@ -47,6 +53,7 @@ export async function GET(
       tasks,
       updates,
       files,
+      links,
       role,
     });
   } catch (err) {
@@ -57,6 +64,7 @@ export async function GET(
 const actionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("update_project"),
+    name: z.string().min(1).max(200).optional(),
     status: z.enum(["active", "in_review", "completed", "archived"]).optional(),
     progressPercent: z.number().int().min(0).max(100).optional(),
   }),
@@ -89,10 +97,34 @@ const actionSchema = z.discriminatedUnion("action", [
     status: z.enum(["todo", "in_progress", "done"]),
   }),
   z.object({
+    action: z.literal("update_task"),
+    taskId: z.string().uuid(),
+    title: z.string().min(1).max(255),
+  }),
+  z.object({
+    action: z.literal("delete_task"),
+    taskId: z.string().uuid(),
+  }),
+  z.object({
     action: z.literal("post_update"),
     title: z.string().min(1).max(200),
     body: z.string().min(1),
     updateType: z.enum(["progress", "revision_request"]).default("progress"),
+  }),
+  z.object({
+    action: z.literal("add_link"),
+    title: z.string().min(1).max(200),
+    url: z.string().url(),
+    clientVisible: z.boolean().default(true),
+  }),
+  z.object({
+    action: z.literal("remove_link"),
+    linkId: z.string().uuid(),
+  }),
+  z.object({
+    action: z.literal("set_link_visibility"),
+    linkId: z.string().uuid(),
+    clientVisible: z.boolean(),
   }),
   z.object({
     action: z.literal("confirm_completion"),
@@ -120,6 +152,11 @@ export async function POST(
         "request_milestone_approval",
         "create_task",
         "update_task_status",
+        "update_task",
+        "delete_task",
+        "set_link_visibility",
+        "add_link",
+        "remove_link",
       ].includes(input.action) &&
       role !== "owner"
     ) {
@@ -130,6 +167,7 @@ export async function POST(
       const [updated] = await db
         .update(schema.projects)
         .set({
+          ...(input.name ? { name: input.name.trim() } : {}),
           ...(input.status ? { status: input.status } : {}),
           ...(input.progressPercent !== undefined ? { progressPercent: input.progressPercent } : {}),
           updatedAt: new Date(),
@@ -255,6 +293,22 @@ export async function POST(
       return jsonOk({ task });
     }
 
+    if (input.action === "update_task") {
+      const [task] = await db
+        .update(schema.projectTasks)
+        .set({ title: input.title.trim() })
+        .where(and(eq(schema.projectTasks.id, input.taskId), eq(schema.projectTasks.projectId, project.id)))
+        .returning();
+      return jsonOk({ task });
+    }
+
+    if (input.action === "delete_task") {
+      await db
+        .delete(schema.projectTasks)
+        .where(and(eq(schema.projectTasks.id, input.taskId), eq(schema.projectTasks.projectId, project.id)));
+      return jsonOk({ removed: true });
+    }
+
     if (input.action === "post_update") {
       const [update] = await db
         .insert(schema.projectUpdates)
@@ -279,6 +333,42 @@ export async function POST(
       }
       return jsonOk({ update }, 201);
     }
+
+    if (input.action === "add_link") {
+      const [link] = await db
+        .insert(schema.projectLinks)
+        .values({
+          projectId: project.id,
+          addedByUserId: user.id,
+          title: input.title.trim(),
+          url: input.url.trim(),
+          clientVisible: input.clientVisible,
+        })
+        .returning();
+      return jsonOk({ link }, 201);
+    }
+
+    if (input.action === "remove_link") {
+      await db
+        .delete(schema.projectLinks)
+        .where(
+          and(
+            eq(schema.projectLinks.id, input.linkId),
+            eq(schema.projectLinks.projectId, project.id)
+          )
+        );
+      return jsonOk({ removed: true });
+    }
+
+    if (input.action === "set_link_visibility") {
+      const [link] = await db
+        .update(schema.projectLinks)
+        .set({ clientVisible: input.clientVisible })
+        .where(and(eq(schema.projectLinks.id, input.linkId), eq(schema.projectLinks.projectId, project.id)))
+        .returning();
+      return jsonOk({ link });
+    }
+
 
     // confirm_completion
     if (role !== "client") {

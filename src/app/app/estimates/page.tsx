@@ -6,6 +6,7 @@ import { FileCheck2, Plus, ArrowRightCircle } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
 import { formatMoney } from "@/lib/finance";
+import { todayKey } from "@/lib/date";
 
 interface EstimateRow {
   id: string;
@@ -52,7 +53,7 @@ function EstimatesInner({ business }: { business: ActiveBusiness }) {
         businessId: business.id,
         clientId,
         title,
-        issueDate: new Date().toISOString().slice(0, 10),
+        issueDate: todayKey(),
         currency: currency.toUpperCase(),
         items: [{ description: desc, quantity: qty, unitPrice: price, taxRate: "0" }],
       }),

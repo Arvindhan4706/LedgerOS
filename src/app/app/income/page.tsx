@@ -5,6 +5,7 @@ import { TrendingUp, Plus, Download, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal } from "@/components/UiPrimitives";
 import { formatMoney } from "@/lib/finance";
+import { toDateKey, todayKey } from "@/lib/date";
 
 interface IncomeRow {
   id: string;
@@ -25,7 +26,7 @@ function IncomeInner({ business }: { business: ActiveBusiness }) {
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState(business.defaultCurrency || "");
-  const [receivedAt, setReceivedAt] = useState(() => new Date().toISOString().slice(0, 10));
+  const [receivedAt, setReceivedAt] = useState(() => todayKey());
 
   const load = async () => {
     const res = await fetch(`/api/income?businessId=${business.id}`);
@@ -106,7 +107,7 @@ function IncomeInner({ business }: { business: ActiveBusiness }) {
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className="py-3 px-5 text-xs tabular-nums">
-                    {new Date(r.receivedAt).toISOString().slice(0, 10)}
+                    {toDateKey(r.receivedAt)}
                   </td>
                   <td className="py-3 px-4 text-xs font-semibold">{r.source}</td>
                   <td className="py-3 px-4 text-xs">{r.category || "—"}</td>

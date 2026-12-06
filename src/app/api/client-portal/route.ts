@@ -4,6 +4,7 @@ import { ensureDbReady, schema } from "@/db";
 import { requireClientPortalAccess } from "@/lib/auth";
 import { generateFinancialPdf } from "@/lib/pdf";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api";
+import { toDateKey } from "@/lib/date";
 
 export async function GET(req: Request) {
   try {
@@ -38,8 +39,8 @@ export async function GET(req: Request) {
         docType: "INVOICE",
         docNumber: invoice.invoiceNumber,
         status: invoice.status,
-        issueDate: new Date(invoice.issueDate).toISOString().slice(0, 10),
-        dueDate: new Date(invoice.dueDate).toISOString().slice(0, 10),
+        issueDate: toDateKey(invoice.issueDate),
+        dueDate: toDateKey(invoice.dueDate),
         currency: invoice.currency,
         business: {
           name: business.name,

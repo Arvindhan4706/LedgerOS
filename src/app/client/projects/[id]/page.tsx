@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Upload, Download, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Link2, ExternalLink, Download, CheckCircle2 } from "lucide-react";
 import { ClientShell } from "@/components/ClientShell";
 import { AlertBanner, StatusBadge } from "@/components/UiPrimitives";
 
@@ -14,6 +14,7 @@ function ClientProjectDetailInner({ projectId }: { projectId: string }) {
     tasks: Array<Record<string, string>>;
     updates: Array<Record<string, string>>;
     files: Array<Record<string, string>>;
+    links: Array<Record<string, string>>;
   } | null>(null);
   const [feedbackTitle, setFeedbackTitle] = useState("");
   const [feedbackBody, setFeedbackBody] = useState("");
@@ -40,16 +41,6 @@ function ClientProjectDetailInner({ projectId }: { projectId: string }) {
       if (successMsg) setMsg(successMsg);
       load();
     }
-  };
-
-  const uploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const fd = new FormData();
-    fd.append("file", file);
-    await fetch(`/api/projects/${projectId}/files`, { method: "POST", body: fd });
-    setMsg("File uploaded.");
-    load();
   };
 
   if (!data) return <div className="p-8 text-xs text-slate-400">Loading project...</div>;
@@ -145,30 +136,46 @@ function ClientProjectDetailInner({ projectId }: { projectId: string }) {
           )}
         </div>
 
-        {/* Project Files */}
+        {/* Live preview */}
         <div className="glass-card rounded-3xl p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold">Project Files</h3>
-            <label className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold btn-espresso rounded-full cursor-pointer">
-              <Upload className="w-3.5 h-3.5" /> Upload File
-              <input type="file" onChange={uploadFile} className="hidden" />
-            </label>
+            <h3 className="text-sm font-bold">Live preview</h3>
+            <span className="text-[10px] uppercase tracking-wider font-bold text-emerald-600">Your app</span>
           </div>
-          {data.files.length === 0 ? (
-            <p className="text-xs text-slate-400">No files shared yet.</p>
+          {data.links.length === 0 ? (
+            <p className="text-xs text-slate-400">The live preview will appear here when it is ready.</p>
           ) : (
-            <ul className="space-y-2 text-xs">
-              {data.files.map((f) => (
-                <li key={f.id} className="flex justify-between p-2.5 rounded border border-black/5 dark:border-white/10">
-                  <span>
-                    {f.fileName} <span className="text-slate-400 font-mono">v{f.version}</span>
-                  </span>
-                  <a href={`/api/projects/${projectId}/files/${f.id}`} className="inline-flex items-center gap-1 text-[#8b6b4a] dark:text-[#d6b38a] font-semibold">
-                    <Download className="w-3.5 h-3.5" /> Download
-                  </a>
-                </li>
+            <div className="overflow-hidden rounded-2xl border border-black/10 dark:border-white/10 bg-white">
+              <iframe src={data.links[0].url} title="Live application preview" className="w-full h-[520px] border-0" />
+            </div>
+          )}
+          {data.links.length > 0 && (
+            <div className="pt-2 border-t border-black/8 dark:border-white/10 space-y-2">
+              <p className="text-xs font-semibold">Shared link details</p>
+              {data.links.map((l) => (
+                <div key={l.id} className="flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate">{l.title}</span>
+                  <a href={l.url} target="_blank" rel="noopener noreferrer" className="text-[#8b6b4a] font-semibold shrink-0">Open</a>
+                </div>
               ))}
-            </ul>
+            </div>
+          )}
+          {data.files.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-black/8 dark:border-white/10">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Files</div>
+              <ul className="space-y-2 text-xs">
+                {data.files.map((f) => (
+                  <li key={f.id} className="flex justify-between p-2.5 rounded border border-black/5 dark:border-white/10">
+                    <span>
+                      {f.fileName} <span className="text-slate-400 font-mono">v{f.version}</span>
+                    </span>
+                    <a href={`/api/projects/${projectId}/files/${f.id}`} className="inline-flex items-center gap-1 text-[#8b6b4a] dark:text-[#d6b38a] font-semibold">
+                      <Download className="w-3.5 h-3.5" /> Download
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
 

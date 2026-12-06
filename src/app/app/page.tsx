@@ -16,7 +16,9 @@ import {
 } from "lucide-react";
 import { AppShell, type ActiveBusiness, type SessionUser } from "@/components/AppShell";
 import { EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
+import { ClockWidget } from "@/components/ClockWidget";
 import { formatMoney } from "@/lib/finance";
+import { dateKeyAfter, toDateKey, todayKey } from "@/lib/date";
 
 interface ReportData {
   currency: string;
@@ -93,10 +95,8 @@ function DashboardInner({ user, business }: { user: SessionUser; business: Activ
 
   const handleQuickInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
-    const issueDate = new Date().toISOString().slice(0, 10);
-    const dueDate = new Date(Date.now() + (business.defaultPaymentTermsDays ?? 14) * 86400000)
-      .toISOString()
-      .slice(0, 10);
+    const issueDate = todayKey();
+    const dueDate = dateKeyAfter(business.defaultPaymentTermsDays ?? 14);
     const res = await fetch("/api/invoices", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -457,7 +457,7 @@ function DashboardInner({ user, business }: { user: SessionUser; business: Activ
                     <p className="text-xs text-[#5c554e] dark:text-[#b7afa6] mt-1">{nextEvent.title}</p>
                   </div>
                   <div className="rounded-2xl bg-white/55 dark:bg-white/5 border border-black/8 dark:border-white/10 px-3.5 py-2.5 flex items-center justify-between text-xs">
-                    <span className="text-[#5c554e] dark:text-[#b7afa6] tabular-nums">{nextEvent.date}</span>
+                    <span className="text-[#5c554e] dark:text-[#b7afa6] tabular-nums">{toDateKey(nextEvent.date)}</span>
                     <span className="font-mono-num font-semibold text-[#1f1c19] dark:text-[#f5f2ed]">
                       {formatMoney(nextEvent.amount, nextEvent.currency)}
                     </span>
@@ -575,7 +575,7 @@ function DashboardInner({ user, business }: { user: SessionUser; business: Activ
                           {inv.clientName} · {inv.invoiceNumber}
                         </div>
                         <div className="text-[11px] text-[#5c554e] dark:text-[#b7afa6] tabular-nums">
-                          Due {new Date(inv.dueDate).toISOString().slice(0, 10)}
+                          Due {toDateKey(inv.dueDate)}
                         </div>
                       </Link>
                       <div className="flex items-center gap-2 shrink-0">
@@ -670,7 +670,7 @@ function DashboardInner({ user, business }: { user: SessionUser; business: Activ
                           {inv.invoiceNumber} · {inv.clientName}
                         </div>
                         <div className="text-[11px] text-white/65">
-                          Due {new Date(inv.dueDate).toISOString().slice(0, 10)}
+                          Due {toDateKey(inv.dueDate)}
                         </div>
                       </div>
                       <span className="font-mono-num font-semibold text-white shrink-0">
@@ -694,6 +694,9 @@ function DashboardInner({ user, business }: { user: SessionUser; business: Activ
               </button>
             </div>
           </section>
+
+          {/* Clock & Time Widget (switchable designs) */}
+          <ClockWidget />
         </>
       )}
 

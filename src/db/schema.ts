@@ -295,6 +295,26 @@ export const projectFiles = pgTable(
   (t) => [index("project_files_project_idx").on(t.projectId)]
 );
 
+// Live links shared on a project (Google Drive, Figma, Notion, etc.) —
+// the owner shares deliverables/explainers as URLs instead of uploading files.
+export const projectLinks = pgTable(
+  "project_links",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    addedByUserId: uuid("added_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    title: varchar("title", { length: 200 }).notNull(),
+    url: text("url").notNull(),
+    clientVisible: boolean("client_visible").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("project_links_project_idx").on(t.projectId)]
+);
+
 export const messages = pgTable(
   "messages",
   {
@@ -600,6 +620,36 @@ export const notifications = pgTable(
   (t) => [index("notifications_user_read_idx").on(t.userId, t.isRead)]
 );
 
+export const calendarEvents = pgTable(
+  "calendar_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").references(() => projects.id, {
+      onDelete: "set null",
+    }),
+    clientId: uuid("client_id").references(() => clients.id, {
+      onDelete: "set null",
+    }),
+    title: varchar("title", { length: 200 }).notNull(),
+    description: text("description"),
+    type: varchar("type", { length: 32 }).notNull().default("task"), // task | invoice_due | payment | meeting | custom
+    status: varchar("status", { length: 32 }).notNull().default("pending"), // pending | completed | cancelled
+    startDate: timestamp("start_date", { withTimezone: true }).notNull(),
+    endDate: timestamp("end_date", { withTimezone: true }),
+    allDay: boolean("all_day").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("calendar_events_business_idx").on(t.businessId),
+    index("calendar_events_business_date_idx").on(t.businessId, t.startDate),
+    index("calendar_events_project_idx").on(t.projectId),
+  ]
+);
+
 export const emailLogs = pgTable(
   "email_logs",
   {
@@ -612,4 +662,53 @@ export const emailLogs = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("email_logs_business_idx").on(t.businessId)]
+);
+
+// ============================================================================
+// 8. PER-CLIENT TASK MANAGEMENT (owner manages, client views & comments)
+// ============================================================================
+
+export const clientTasks = pgTable(
+  "client_tasks",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => clients.id, { onDelete: "cascade" }),
+    title: varchar("title", { length: 200 }).notNull(),
+    description: text("description"),
+    status: varchar("status", { length: 32 }).notNull().default("todo"), // todo | in_progress | review | done
+    priority: varchar("priority", { length: 16 }).notNull().default("medium"), // low | medium | high
+    dueDate: timestamp("due_date", { withTimezone: true }),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("client_tasks_client_idx").on(t.clientId, t.status),
+    index("client_tasks_business_idx").on(t.businessId),
+  ]
+);
+
+export const clientTaskComments = pgTable(
+  "client_task_comments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => clientTasks.id, { onDelete: "cascade" }),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => clients.id, { onDelete: "cascade" }),
+    authorUserId: uuid("author_user_id").references(() => users.id, { onDelete: "set null" }),
+    authorRole: varchar("author_role", { length: 16 }).notNull(), // owner | client
+    authorName: varchar("author_name", { length: 200 }).notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("client_task_comments_task_idx").on(t.taskId, t.createdAt)]
 );

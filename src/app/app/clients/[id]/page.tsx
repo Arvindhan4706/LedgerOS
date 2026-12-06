@@ -6,7 +6,9 @@ import Link from "next/link";
 import { ArrowLeft, Plus, Printer, UserPlus } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { AlertBanner, KpiCard, StatusBadge } from "@/components/UiPrimitives";
+import { ClientTasksPanel } from "@/components/ClientTasksPanel";
 import { formatMoney } from "@/lib/finance";
+import { toDateKey, todayKey } from "@/lib/date";
 
 function ClientProfileInner({
   business,
@@ -27,7 +29,7 @@ function ClientProfileInner({
       overdueAmount: string;
     };
   } | null>(null);
-  const [tab, setTab] = useState<"invoices" | "estimates" | "payments" | "statement">("invoices");
+  const [tab, setTab] = useState<"invoices" | "estimates" | "payments" | "tasks" | "statement">("invoices");
   const [inviteMsg, setInviteMsg] = useState("");
 
   const inviteClient = async () => {
@@ -110,7 +112,7 @@ function ClientProfileInner({
 
       <div className="glass-card rounded-3xl overflow-hidden">
         <div className="flex border-b border-black/10 dark:border-white/15 px-4">
-          {(["invoices", "estimates", "payments", "statement"] as const).map((t) => (
+          {(["invoices", "estimates", "payments", "tasks", "statement"] as const).map((t) => (
             <button
               key={t}
               type="button"
@@ -127,6 +129,10 @@ function ClientProfileInner({
         </div>
 
         <div className="p-5">
+          {tab === "tasks" && (
+            <ClientTasksPanel businessId={business.id} clientId={clientId} />
+          )}
+
           {tab === "invoices" && (
             <table className="w-full text-left text-xs">
               <thead>
@@ -145,7 +151,7 @@ function ClientProfileInner({
                         {inv.invoiceNumber}
                       </Link>
                     </td>
-                    <td className="py-2.5">{String(inv.dueDate).slice(0, 10)}</td>
+                    <td className="py-2.5">{toDateKey(inv.dueDate)}</td>
                     <td className="py-2.5 text-right font-mono-num">
                       {formatMoney(inv.grandTotal || 0, inv.currency)}
                     </td>
@@ -178,7 +184,7 @@ function ClientProfileInner({
                   <div className="text-slate-500">From {business.name} to {c.companyName || c.name}</div>
                 </div>
                 <div className="text-right">
-                  <div>Date: {new Date().toISOString().slice(0, 10)}</div>
+                  <div>Date: {todayKey()}</div>
                   <div className="font-bold">
                     Balance Due: {formatMoney(data.metrics.outstandingBalance, cur)}
                   </div>
@@ -197,7 +203,7 @@ function ClientProfileInner({
                 <tbody className="divide-y divide-slate-100">
                   {data.invoices.map((inv) => (
                     <tr key={inv.id}>
-                      <td className="py-2 tabular-nums">{String(inv.issueDate).slice(0, 10)}</td>
+                      <td className="py-2 tabular-nums">{toDateKey(inv.issueDate)}</td>
                       <td className="py-2 font-mono">{inv.invoiceNumber}</td>
                       <td className="py-2 text-right font-mono-num">{formatMoney(inv.grandTotal || 0, inv.currency)}</td>
                       <td className="py-2 text-right font-mono-num text-emerald-600">{formatMoney(inv.amountPaid || 0, inv.currency)}</td>

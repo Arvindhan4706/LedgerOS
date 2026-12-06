@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Download, Send, CreditCard, MessageCircle, Link2 } from "lucide-react";
+import { ArrowLeft, Download, Send, CreditCard, MessageCircle, Link2, Edit2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { AlertBanner, Modal, StatusBadge } from "@/components/UiPrimitives";
 import { formatMoney } from "@/lib/finance";
@@ -124,6 +124,14 @@ function InvoiceDetailInner({
           >
             <Send className="w-3.5 h-3.5" /> Send Email & Link
           </button>
+          {inv.status === "draft" && (
+            <Link
+              href={`/app/invoices/${inv.id}/edit`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#8b6b4a] dark:text-[#d6b38a] border border-[#8b6b4a] dark:border-[#d6b38a] rounded-lg"
+            >
+              <Edit2 className="w-3.5 h-3.5" /> Edit Draft
+            </Link>
+          )}
           {Number(inv.balanceDue) > 0 && !["void", "cancelled"].includes(inv.status!) && (
             <button
               type="button"

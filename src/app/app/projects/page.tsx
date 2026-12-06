@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FolderKanban, Plus } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
+import { toDateKey } from "@/lib/date";
 
 interface ProjectRow {
   id: string;
@@ -104,7 +105,7 @@ function ProjectsInner({ business }: { business: ActiveBusiness }) {
               </div>
               {p.deadline && (
                 <div className="text-[11px] text-slate-400">
-                  Deadline: {new Date(p.deadline).toISOString().slice(0, 10)}
+                  Deadline: {toDateKey(p.deadline)}
                 </div>
               )}
             </Link>

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   FolderKanban,
+  ListChecks,
   MessageSquare,
   FileCheck2,
   FileText,
@@ -20,6 +21,7 @@ import {
 const CLIENT_NAV = [
   { href: "/client", label: "Overview", icon: LayoutDashboard },
   { href: "/client/projects", label: "My Projects", icon: FolderKanban },
+  { href: "/client/tasks", label: "My Tasks", icon: ListChecks },
   { href: "/client/messages", label: "Messages", icon: MessageSquare },
   { href: "/client/estimates", label: "Estimates", icon: FileCheck2 },
   { href: "/client/invoices", label: "Invoices", icon: FileText },

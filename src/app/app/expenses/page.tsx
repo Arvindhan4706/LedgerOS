@@ -5,6 +5,7 @@ import { Wallet, Plus, Download, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal } from "@/components/UiPrimitives";
 import { formatMoney } from "@/lib/finance";
+import { toDateKey, todayKey } from "@/lib/date";
 
 interface ExpenseRow {
   id: string;
@@ -25,7 +26,7 @@ function ExpensesInner({ business }: { business: ActiveBusiness }) {
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState(business.defaultCurrency || "");
-  const [expenseDate, setExpenseDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [expenseDate, setExpenseDate] = useState(() => todayKey());
   const [isTaxDeductible, setIsTaxDeductible] = useState(false);
 
   const load = async () => {
@@ -110,7 +111,7 @@ function ExpensesInner({ business }: { business: ActiveBusiness }) {
               {expenses.map((ex) => (
                 <tr key={ex.id}>
                   <td className="py-3 px-5 text-xs tabular-nums">
-                    {new Date(ex.expenseDate).toISOString().slice(0, 10)}
+                    {toDateKey(ex.expenseDate)}
                   </td>
                   <td className="py-3 px-4 text-xs">{ex.vendor || "—"}</td>
                   <td className="py-3 px-4 text-xs">{ex.categoryName || "Uncategorized"}</td>

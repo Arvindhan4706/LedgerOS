@@ -5,6 +5,7 @@ import { Download, DatabaseBackup } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { KpiCard } from "@/components/UiPrimitives";
 import { formatMoney } from "@/lib/finance";
+import { toDateKey } from "@/lib/date";
 
 function ReportsInner({ business }: { business: ActiveBusiness }) {
   const [report, setReport] = useState<{
@@ -101,7 +102,7 @@ function ReportsInner({ business }: { business: ActiveBusiness }) {
               {report.recentPayments.map((p) => (
                 <li key={p.id} className="flex justify-between border-b border-black/5 dark:border-white/10 pb-1.5">
                   <span>
-                    {p.paymentMethod} · {new Date(p.paidAt).toISOString().slice(0, 10)}
+                    {p.paymentMethod} · {toDateKey(p.paidAt)}
                   </span>
                   <span className="font-mono-num font-semibold text-emerald-600">
                     {formatMoney(p.amount, p.currency)}

@@ -15,6 +15,34 @@
       "when": 1796494124552,
       "tag": "0001_foamy_songbird",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796534460877,
+      "tag": "0002_regular_gorilla_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796536150448,
+      "tag": "0003_icy_tinkerer",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796537000000,
+      "tag": "0004_restore_project_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796537100000,
+      "tag": "0005_add_link_detail_access",
+      "breakpoints": true
     }
   ]
 }
