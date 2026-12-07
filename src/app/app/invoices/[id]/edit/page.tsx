@@ -109,13 +109,13 @@ function EditInvoiceInner({ business }: { business: ActiveBusiness }) {
       setProducts(pData.products || []);
       setSavedNotes(nData.notes || []);
 
-      if (!invData.ok) {
-        setError("Failed to load invoice");
+      if (!invData?.invoice) {
+        setError(invData?.error || "Failed to load invoice");
         setLoading(false);
         return;
       }
 
-      const d = await invData.json();
+      const d = invData;
       const inv = d.invoice;
 
       // Only draft invoices can be edited
