@@ -91,7 +91,12 @@ function ClientProfileInner({
     });
     const d = await res.json();
     if (res.ok) {
-      setInviteMsg(`Client Portal Invite Link: ${d.inviteUrl}`);
+      const sent = d.emailDelivery?.status === "sent";
+      setInviteMsg(
+        sent
+          ? `Invite email sent! Link: ${d.inviteUrl}`
+          : `Link ready (Email: ${d.emailDelivery?.status || "not sent"}${d.emailDelivery?.error ? ` — ${d.emailDelivery.error}` : ""}): ${d.inviteUrl}`
+      );
     } else {
       setInviteMsg(d.error || "Failed to generate invite");
     }
