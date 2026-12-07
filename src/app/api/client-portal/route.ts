@@ -3,6 +3,8 @@ import { and, desc, eq } from "drizzle-orm";
 import { ensureDbReady, schema } from "@/db";
 import { requireClientPortalAccess } from "@/lib/auth";
 import { generateFinancialPdf } from "@/lib/pdf";
+import { formatInvoiceNumber } from "@/lib/finance";
+import { generateToken, hashToken } from "@/lib/crypto";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api";
 import { toDateKey } from "@/lib/date";
 
@@ -171,16 +173,94 @@ export async function POST(req: Request) {
         .returning();
       if (!est) return jsonError("Estimate not found", 404);
 
+      let convertedInvoiceId: string | null = est.convertedInvoiceId ?? null;
+      if (input.decision === "accepted" && !convertedInvoiceId) {
+        const estItems = await db
+          .select()
+          .from(schema.estimateItems)
+          .where(eq(schema.estimateItems.estimateId, est.id));
+
+        if (estItems.length > 0) {
+          const seq = business.nextInvoiceSequence;
+          const issueDate = new Date();
+          const dueDate = new Date(
+            Date.now() + (business.defaultPaymentTermsDays ?? 14) * 86400000
+          );
+          const invoiceNumber = formatInvoiceNumber(
+            business.invoiceNumberFormat,
+            business.invoicePrefix,
+            seq,
+            issueDate
+          );
+          const rawShareToken = generateToken(24);
+          const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
+          const [inv] = await db
+            .insert(schema.invoices)
+            .values({
+              businessId: business.id,
+              clientId: client.id,
+              projectId: est.projectId,
+              invoiceNumber,
+              title: est.title,
+              status: "draft",
+              issueDate,
+              dueDate,
+              currency: est.currency,
+              subtotal: est.subtotal,
+              discountType: est.discountType,
+              discountValue: est.discountValue,
+              discountTotal: est.discountTotal,
+              taxTotal: est.taxTotal,
+              grandTotal: est.grandTotal,
+              amountPaid: "0.0000",
+              balanceDue: est.grandTotal,
+              paymentInstructions: business.defaultPaymentInstructions ?? null,
+              paymentLinkUrl: `${appUrl}/portal/invoice/${rawShareToken}`,
+              notes: est.notes,
+              terms: est.terms,
+              shareTokenHash: hashToken(rawShareToken),
+            })
+            .returning();
+
+          if (inv) {
+            convertedInvoiceId = inv.id;
+            await db.insert(schema.invoiceItems).values(
+              estItems.map((it, idx) => ({
+                invoiceId: inv.id,
+                description: it.description,
+                unit: it.unit,
+                quantity: it.quantity,
+                unitPrice: it.unitPrice,
+                taxRate: it.taxRate,
+                lineSubtotal: it.lineSubtotal,
+                lineTax: it.lineTax,
+                lineTotal: it.lineTotal,
+                sortOrder: idx,
+              }))
+            );
+            await db
+              .update(schema.estimates)
+              .set({ convertedInvoiceId: inv.id, updatedAt: new Date() })
+              .where(eq(schema.estimates.id, est.id));
+            await db
+              .update(schema.businesses)
+              .set({ nextInvoiceSequence: seq + 1, updatedAt: new Date() })
+              .where(eq(schema.businesses.id, business.id));
+          }
+        }
+      }
+
       await db.insert(schema.notifications).values({
         userId: business.userId,
         businessId: business.id,
         type: "estimate_decision",
         title: `Estimate ${est.estimateNumber} ${input.decision}`,
-        message: `${client.companyName || client.name} ${input.decision} estimate ${est.estimateNumber}.`,
-        linkUrl: "/app/estimates",
+        message: `${client.companyName || client.name} ${input.decision} estimate ${est.estimateNumber}${convertedInvoiceId ? " (draft invoice created)" : ""}.`,
+        linkUrl: convertedInvoiceId ? `/app/invoices/${convertedInvoiceId}` : "/app/estimates",
       });
 
-      return jsonOk({ estimate: est });
+      return jsonOk({ estimate: est, convertedInvoiceId });
     }
 
     await db.transaction(async (tx) => {

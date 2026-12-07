@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, Download, Send, CreditCard, MessageCircle, Link2, Edit2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { AlertBanner, Modal, StatusBadge } from "@/components/UiPrimitives";
-import { formatMoney } from "@/lib/finance";
+import { buildUpiUri, extractUpiId, formatMoney } from "@/lib/finance";
 
 function InvoiceDetailInner({
   business,
@@ -164,6 +164,33 @@ function InvoiceDetailInner({
           </button>
         </div>
       )}
+
+      {inv.currency === "INR" &&
+        Number(inv.balanceDue) > 0 &&
+        extractUpiId(inv.paymentInstructions || business.defaultPaymentInstructions) && (
+          <div className="glass-card rounded-3xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div>
+              <div className="font-semibold text-[#1f1c19] dark:text-[#f5f2ed]">
+                Pay via UPI (0% Fee)
+              </div>
+              <div className="text-[11px] text-[#5c554e] dark:text-[#b7afa6]">
+                UPI ID: {extractUpiId(inv.paymentInstructions || business.defaultPaymentInstructions)} · Amount:{" "}
+                {formatMoney(inv.balanceDue || 0, "INR")}
+              </div>
+            </div>
+            <a
+              href={buildUpiUri({
+                upiId: extractUpiId(inv.paymentInstructions || business.defaultPaymentInstructions)!,
+                payeeName: business.name,
+                amount: inv.balanceDue || 0,
+                note: `Invoice ${inv.invoiceNumber}`,
+              })}
+              className="px-4 py-2 rounded-full btn-espresso text-xs font-semibold"
+            >
+              Open UPI App
+            </a>
+          </div>
+        )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 glass-card rounded-3xl p-6 space-y-5">

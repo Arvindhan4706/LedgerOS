@@ -129,6 +129,7 @@ export function AppShell({
     Array<{ type: string; id: string; title: string; subtitle: string | null; href: string }>
   >([]);
   const [dark, setDark] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const loadSession = async () => {
     try {
@@ -149,6 +150,14 @@ export function AppShell({
       }
       setUser(data.user);
       setActiveBusiness(data.activeBusiness || null);
+      fetch("/api/notifications")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((n) => {
+          if (n?.notifications) {
+            setUnreadCount(n.notifications.filter((x: { isRead: boolean }) => !x.isRead).length);
+          }
+        })
+        .catch(() => {});
       if (!data.activeBusiness) {
         router.push("/onboarding");
         return;
@@ -417,9 +426,14 @@ export function AppShell({
               <Link
                 href="/app/notifications"
                 title="Notifications"
-                className="w-9 h-9 rounded-full glass-pill flex items-center justify-center text-[#24211e] dark:text-white hover:bg-white/80 dark:hover:bg-white/15 transition-colors"
+                className="relative w-9 h-9 rounded-full glass-pill flex items-center justify-center text-[#24211e] dark:text-white hover:bg-white/80 dark:hover:bg-white/15 transition-colors"
               >
                 <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
               </Link>
               <a
                 href={`/api/reports/export?businessId=${activeBusiness.id}`}

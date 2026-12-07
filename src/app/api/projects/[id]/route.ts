@@ -138,6 +138,10 @@ const actionSchema = z.discriminatedUnion("action", [
     linkId: z.string().uuid(),
   }),
   z.object({
+    action: z.literal("convert_milestone_to_invoice"),
+    milestoneId: z.string().uuid(),
+  }),
+  z.object({
     action: z.literal("set_link_visibility"),
     linkId: z.string().uuid(),
     clientVisible: z.boolean(),
@@ -374,6 +378,106 @@ export async function POST(
           )
         );
       return jsonOk({ removed: true });
+    }
+
+    if (input.action === "convert_milestone_to_invoice") {
+      if (role !== "owner") return jsonError("Only owner can invoice milestones", 403);
+      const [ms] = await db
+        .select()
+        .from(schema.projectMilestones)
+        .where(
+          and(
+            eq(schema.projectMilestones.id, input.milestoneId),
+            eq(schema.projectMilestones.projectId, project.id)
+          )
+        )
+        .limit(1);
+      if (!ms) return jsonError("Milestone not found", 404);
+
+      const [biz] = await db
+        .select()
+        .from(schema.businesses)
+        .where(eq(schema.businesses.id, project.businessId))
+        .limit(1);
+      if (!biz) return jsonError("Business not found", 404);
+
+      const [clientRow] = await db
+        .select()
+        .from(schema.clients)
+        .where(eq(schema.clients.id, project.clientId))
+        .limit(1);
+
+      const { computeInvoiceTotals, formatInvoiceNumber } = await import("@/lib/finance");
+      const { generateToken, hashToken } = await import("@/lib/crypto");
+
+      const amount = ms.amount || "0";
+      const totals = computeInvoiceTotals({
+        items: [
+          {
+            description: `${project.name} — ${ms.title}`,
+            quantity: 1,
+            unitPrice: amount,
+            taxRate: biz.defaultTaxRate || "0",
+          },
+        ],
+        amountPaid: "0",
+      });
+
+      const issueDate = new Date();
+      const dueDate = new Date(Date.now() + (biz.defaultPaymentTermsDays ?? 14) * 86400000);
+      const invoiceNumber = formatInvoiceNumber(
+        biz.invoiceNumberFormat,
+        biz.invoicePrefix,
+        biz.nextInvoiceSequence,
+        issueDate
+      );
+      const rawShareToken = generateToken(24);
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
+      const [inv] = await db
+        .insert(schema.invoices)
+        .values({
+          businessId: biz.id,
+          clientId: project.clientId,
+          projectId: project.id,
+          invoiceNumber,
+          title: `${project.name}: ${ms.title}`,
+          status: "draft",
+          issueDate,
+          dueDate,
+          currency: (clientRow?.currency || biz.defaultCurrency || "USD").toUpperCase(),
+          subtotal: totals.subtotal,
+          discountTotal: totals.discountTotal,
+          taxTotal: totals.taxTotal,
+          grandTotal: totals.grandTotal,
+          amountPaid: "0.0000",
+          balanceDue: totals.grandTotal,
+          paymentInstructions: biz.defaultPaymentInstructions ?? null,
+          paymentLinkUrl: `${appUrl}/portal/invoice/${rawShareToken}`,
+          notes: ms.description || null,
+          shareTokenHash: hashToken(rawShareToken),
+        })
+        .returning();
+
+      if (inv) {
+        await db.insert(schema.invoiceItems).values({
+          invoiceId: inv.id,
+          description: `${project.name} — ${ms.title}`,
+          quantity: "1",
+          unitPrice: String(amount),
+          taxRate: String(biz.defaultTaxRate || "0"),
+          lineSubtotal: totals.items[0]!.lineSubtotal,
+          lineTax: totals.items[0]!.lineTax,
+          lineTotal: totals.items[0]!.lineTotal,
+          sortOrder: 0,
+        });
+        await db
+          .update(schema.businesses)
+          .set({ nextInvoiceSequence: biz.nextInvoiceSequence + 1, updatedAt: new Date() })
+          .where(eq(schema.businesses.id, biz.id));
+      }
+
+      return jsonOk({ invoice: inv }, 201);
     }
 
     if (input.action === "set_link_visibility") {

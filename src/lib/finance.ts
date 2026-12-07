@@ -419,3 +419,22 @@ export function amountInWords(amount: string | number, currency = "USD"): string
 
   return `${currencyLabel} ${words.trim()} Only.`;
 }
+
+export function buildUpiUri(params: {
+  upiId: string;
+  payeeName: string;
+  amount: string | number;
+  note?: string;
+}): string {
+  const pa = encodeURIComponent(params.upiId.trim());
+  const pn = encodeURIComponent(params.payeeName.trim());
+  const am = Number(params.amount || 0).toFixed(2);
+  const tn = encodeURIComponent((params.note || "Invoice Payment").slice(0, 50));
+  return `upi://pay?pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
+}
+
+export function extractUpiId(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const match = text.match(/[a-zA-Z0-9._-]+@[a-zA-Z0-9]+/);
+  return match ? match[0] : null;
+}
