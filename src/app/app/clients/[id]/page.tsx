@@ -129,6 +129,29 @@ function ClientProfileInner({
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {c.status === "pending_approval" && (
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await fetch(`/api/clients/${clientId}`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    businessId: business.id,
+                    status: "active",
+                    portalEnabled: true,
+                  }),
+                });
+                if (res.ok) {
+                  setInviteMsg("Client approved! They can now sign in to their Client Portal.");
+                  loadClient();
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold btn-espresso rounded-full"
+            >
+              Approve Client Access
+            </button>
+          )}
           <button
             type="button"
             onClick={openEditModal}

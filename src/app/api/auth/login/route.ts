@@ -72,6 +72,17 @@ export async function POST(req: Request) {
 
     await recordLoginAttempt(email, ipAddress, true, db);
 
+    if (user.role === "client" && user.clientId) {
+      const [clientRow] = await db
+        .select()
+        .from(schema.clients)
+        .where(eq(schema.clients.id, user.clientId))
+        .limit(1);
+      if (!clientRow || clientRow.status === "pending_approval" || !clientRow.portalEnabled) {
+        return jsonError("Your account is pending approval by the studio owner.", 403);
+      }
+    }
+
     const session = await createSession(user.id, {
       rememberMe: input.rememberMe,
       db,

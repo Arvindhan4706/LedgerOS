@@ -10,6 +10,7 @@ export default function AcceptInvitePage() {
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [pendingApproval, setPendingApproval] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -29,6 +30,10 @@ export default function AcceptInvitePage() {
       const d = await res.json();
       if (!res.ok) {
         setError(d.error || "Invalid or expired invitation");
+        return;
+      }
+      if (d.pendingApproval) {
+        setPendingApproval(true);
         return;
       }
       router.push(d.redirectTo || "/client");
@@ -51,6 +56,14 @@ export default function AcceptInvitePage() {
             <AlertBanner variant="error" message={error} />
           </div>
         )}
+        {pendingApproval ? (
+          <div className="space-y-4">
+            <AlertBanner
+              variant="success"
+              message="Your password has been set! Your account is now pending approval by the studio owner. You can sign in once approved."
+            />
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <input
             type="text"
@@ -73,9 +86,10 @@ export default function AcceptInvitePage() {
             disabled={loading}
             className="w-full btn-espresso py-3 text-sm font-semibold rounded-full"
           >
-            {loading ? "Activating..." : "Activate & Enter Client Portal"}
+            {loading ? "Activating..." : "Set Password & Request Access"}
           </button>
         </form>
+        )}
       </div>
     </div>
   );
