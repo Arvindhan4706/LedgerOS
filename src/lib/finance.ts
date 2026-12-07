@@ -351,3 +351,71 @@ export function formatInvoiceNumber(
     .replace(/^-+|-+$/g, "")
     .replace(/--+/g, "-");
 }
+
+export function amountInWords(amount: string | number, currency = "USD"): string {
+  const num = Math.floor(Math.max(0, Number(amount) || 0));
+  if (num === 0) return `${currency.toUpperCase()} Zero Only.`;
+
+  const ones = [
+    "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+    "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen",
+    "Seventeen", "Eighteen", "Nineteen",
+  ];
+  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+
+  const twoDigits = (n: number): string => {
+    if (n < 20) return ones[n] || "";
+    const t = tens[Math.floor(n / 10)] || "";
+    const o = ones[n % 10] || "";
+    return o ? `${t} ${o}` : t;
+  };
+
+  const threeDigits = (n: number): string => {
+    const h = Math.floor(n / 100);
+    const rem = n % 100;
+    const hPart = h > 0 ? `${ones[h]} Hundred` : "";
+    const rPart = rem > 0 ? twoDigits(rem) : "";
+    return [hPart, rPart].filter(Boolean).join(" ");
+  };
+
+  const upperCur = currency.toUpperCase();
+  const currencyLabel =
+    upperCur === "INR"
+      ? "Indian Rupees"
+      : upperCur === "USD"
+        ? "US Dollars"
+        : upperCur === "EUR"
+          ? "Euros"
+          : upperCur === "GBP"
+            ? "British Pounds"
+            : upperCur;
+
+  let words = "";
+  if (upperCur === "INR") {
+    const crore = Math.floor(num / 10000000);
+    const lakh = Math.floor((num % 10000000) / 100000);
+    const thousand = Math.floor((num % 100000) / 1000);
+    const rest = num % 1000;
+    words = [
+      crore > 0 ? `${twoDigits(crore)} Crore` : "",
+      lakh > 0 ? `${twoDigits(lakh)} Lakh` : "",
+      thousand > 0 ? `${twoDigits(thousand)} Thousand` : "",
+      rest > 0 ? threeDigits(rest) : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  } else {
+    const million = Math.floor(num / 1000000);
+    const thousand = Math.floor((num % 1000000) / 1000);
+    const rest = num % 1000;
+    words = [
+      million > 0 ? `${threeDigits(million)} Million` : "",
+      thousand > 0 ? `${threeDigits(thousand)} Thousand` : "",
+      rest > 0 ? threeDigits(rest) : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+
+  return `${currencyLabel} ${words.trim()} Only.`;
+}

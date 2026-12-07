@@ -534,6 +534,12 @@ function NewInvoiceInner({ business }: { business: ActiveBusiness }) {
                   <span>Subtotal</span>
                   <span className="font-mono-num">{formatMoney(computed.subtotal, currency)}</span>
                 </div>
+                {Number(computed.discountTotal) > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <span>Discount</span>
+                    <span className="font-mono-num">-{formatMoney(computed.discountTotal, currency)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-slate-500">
                   <span>Tax</span>
                   <span className="font-mono-num">{formatMoney(computed.taxTotal, currency)}</span>

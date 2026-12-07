@@ -1,5 +1,13 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { formatMoney } from "./finance";
+import { amountInWords, formatMoney } from "./finance";
+
+function pdfSafe(text: string): string {
+  return text
+    .replace(/₹/g, "Rs. ")
+    .replace(/€/g, "EUR ")
+    .replace(/£/g, "GBP ")
+    .replace(/[^\x20-\x7E\xA0-\xFF]/g, " ");
+}
 
 function hexToRgb(hex: string | null | undefined) {
   const clean = (hex || "#4338CA").replace("#", "");
@@ -180,7 +188,8 @@ export async function generateFinancialPdf(input: DocumentPdfInput): Promise<Uin
       height: 22,
       color: rgb(0.96, 0.97, 0.98),
     });
-    page.drawText("DESCRIPTION", { x: margin + 8, y: y + 3, size: 8.5, font: fontBold, color: slate500 });
+    page.drawText("S.NO", { x: margin + 8, y: y + 3, size: 8.5, font: fontBold, color: slate500 });
+    page.drawText("DESCRIPTION", { x: margin + 38, y: y + 3, size: 8.5, font: fontBold, color: slate500 });
     page.drawText("QTY", { x: width - margin - 210, y: y + 3, size: 8.5, font: fontBold, color: slate500 });
     page.drawText("PRICE", { x: width - margin - 160, y: y + 3, size: 8.5, font: fontBold, color: slate500 });
     page.drawText("TAX %", { x: width - margin - 95, y: y + 3, size: 8.5, font: fontBold, color: slate500 });
@@ -190,16 +199,18 @@ export async function generateFinancialPdf(input: DocumentPdfInput): Promise<Uin
 
   drawTableHeader();
 
-  for (const item of input.items) {
+  for (let idx = 0; idx < input.items.length; idx++) {
+    const item = input.items[idx]!;
     if (y < 140) {
       page = pdfDoc.addPage([width, height]);
       y = height - margin;
       drawTableHeader();
     }
     const desc = item.hsnSac ? `${item.description} (${item.hsnSac})` : item.description;
-    page.drawText(desc.slice(0, 52), { x: margin + 8, y, size: 9.5, font: fontRegular, color: slate900 });
-    page.drawText(item.quantity, { x: width - margin - 210, y, size: 9.5, font: fontRegular, color: slate900 });
-    page.drawText(formatMoney(item.unitPrice, input.currency), {
+    page.drawText(String(idx + 1), { x: margin + 8, y, size: 9.5, font: fontRegular, color: slate500 });
+    page.drawText(pdfSafe(desc.slice(0, 46)), { x: margin + 38, y, size: 9.5, font: fontRegular, color: slate900 });
+    page.drawText(pdfSafe(item.quantity), { x: width - margin - 210, y, size: 9.5, font: fontRegular, color: slate900 });
+    page.drawText(pdfSafe(formatMoney(item.unitPrice, input.currency)), {
       x: width - margin - 160,
       y,
       size: 9.5,
@@ -207,7 +218,7 @@ export async function generateFinancialPdf(input: DocumentPdfInput): Promise<Uin
       color: slate900,
     });
     page.drawText(`${item.taxRate}%`, { x: width - margin - 95, y, size: 9.5, font: fontRegular, color: slate900 });
-    const totalStr = formatMoney(item.lineTotal, input.currency);
+    const totalStr = pdfSafe(formatMoney(item.lineTotal, input.currency));
     const totalW = fontBold.widthOfTextAtSize(totalStr, 9.5);
     page.drawText(totalStr, { x: width - margin - totalW - 4, y, size: 9.5, font: fontBold, color: slate900 });
     y -= 18;
@@ -225,22 +236,32 @@ export async function generateFinancialPdf(input: DocumentPdfInput): Promise<Uin
     y -= 16;
   };
 
-  drawSummaryRow("Subtotal", formatMoney(input.subtotal, input.currency));
+  drawSummaryRow("Subtotal", pdfSafe(formatMoney(input.subtotal, input.currency)));
   if (Number(input.discountTotal) > 0) {
-    drawSummaryRow("Discount", `-${formatMoney(input.discountTotal, input.currency)}`);
+    drawSummaryRow("Discount", pdfSafe(`-${formatMoney(input.discountTotal, input.currency)}`));
   }
-  drawSummaryRow("Tax", formatMoney(input.taxTotal, input.currency));
+  drawSummaryRow("Tax", pdfSafe(formatMoney(input.taxTotal, input.currency)));
   if (input.shippingCharges && Number(input.shippingCharges) > 0) {
-    drawSummaryRow("Shipping", formatMoney(input.shippingCharges, input.currency));
+    drawSummaryRow("Shipping", pdfSafe(formatMoney(input.shippingCharges, input.currency)));
   }
-  drawSummaryRow("Grand Total", formatMoney(input.grandTotal, input.currency), true);
+  drawSummaryRow("Grand Total", pdfSafe(formatMoney(input.grandTotal, input.currency)), true);
 
   if (input.amountPaid !== undefined && Number(input.amountPaid) > 0) {
-    drawSummaryRow("Amount Paid", formatMoney(input.amountPaid, input.currency));
+    drawSummaryRow("Amount Paid", pdfSafe(formatMoney(input.amountPaid, input.currency)));
   }
   if (input.balanceDue !== undefined) {
-    drawSummaryRow("Balance Due", formatMoney(input.balanceDue, input.currency), true);
+    drawSummaryRow("Balance Due", pdfSafe(formatMoney(input.balanceDue, input.currency)), true);
   }
+
+  y -= 8;
+  page.drawText(`Amount in Words: ${amountInWords(input.grandTotal, input.currency)}`, {
+    x: margin,
+    y,
+    size: 9,
+    font: fontBold,
+    color: slate900,
+  });
+  y -= 16;
 
   y -= 16;
   if (input.paymentInstructions) {
@@ -259,7 +280,16 @@ export async function generateFinancialPdf(input: DocumentPdfInput): Promise<Uin
     page.drawText("Terms & Conditions", { x: margin, y, size: 9, font: fontBold, color: slate900 });
     y -= 13;
     page.drawText(input.terms.slice(0, 100), { x: margin, y, size: 9, font: fontRegular, color: slate500 });
+    y -= 18;
   }
+
+  page.drawText(`Issued By: ${input.business.name}`, {
+    x: margin,
+    y: Math.max(46, y),
+    size: 9,
+    font: fontBold,
+    color: slate900,
+  });
 
   if (input.template?.footerText) {
     page.drawText(input.template.footerText.slice(0, 100), {

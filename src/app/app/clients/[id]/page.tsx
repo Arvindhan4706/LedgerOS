@@ -3,9 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Plus, Printer, UserPlus } from "lucide-react";
+import { ArrowLeft, Pencil, Plus, Printer, UserPlus } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
-import { AlertBanner, KpiCard, StatusBadge } from "@/components/UiPrimitives";
+import { AlertBanner, KpiCard, Modal, StatusBadge } from "@/components/UiPrimitives";
 import { ClientTasksPanel } from "@/components/ClientTasksPanel";
 import { formatMoney } from "@/lib/finance";
 import { toDateKey, todayKey } from "@/lib/date";
@@ -31,6 +31,57 @@ function ClientProfileInner({
   } | null>(null);
   const [tab, setTab] = useState<"invoices" | "estimates" | "payments" | "tasks" | "statement">("invoices");
   const [inviteMsg, setInviteMsg] = useState("");
+  const [editOpen, setEditOpen] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editCompany, setEditCompany] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+  const [editTaxId, setEditTaxId] = useState("");
+
+  const loadClient = () => {
+    fetch(`/api/clients/${clientId}?businessId=${business.id}`)
+      .then((r) => r.json())
+      .then((d) => setData(d));
+  };
+
+  const openEditModal = () => {
+    if (!data?.client) return;
+    setEditName(data.client.name || "");
+    setEditCompany(data.client.companyName || "");
+    setEditEmail(data.client.email || "");
+    setEditPhone(data.client.phone || "");
+    setEditAddress(data.client.address || "");
+    setEditTaxId(data.client.taxId || "");
+    setEditOpen(true);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEditSaving(true);
+    try {
+      const res = await fetch(`/api/clients/${clientId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          businessId: business.id,
+          name: editName,
+          companyName: editCompany,
+          email: editEmail,
+          phone: editPhone,
+          address: editAddress,
+          taxId: editTaxId,
+        }),
+      });
+      if (res.ok) {
+        setEditOpen(false);
+        loadClient();
+      }
+    } finally {
+      setEditSaving(false);
+    }
+  };
 
   const inviteClient = async () => {
     const res = await fetch(`/api/clients/${clientId}/invite`, {
@@ -47,9 +98,7 @@ function ClientProfileInner({
   };
 
   useEffect(() => {
-    fetch(`/api/clients/${clientId}?businessId=${business.id}`)
-      .then((r) => r.json())
-      .then((d) => setData(d));
+    loadClient();
   }, [clientId, business.id]);
 
   if (!data?.client) return <div className="p-8 text-xs text-slate-400">Loading client profile...</div>;
@@ -77,8 +126,15 @@ function ClientProfileInner({
         <div className="flex items-center gap-2">
           <button
             type="button"
+            onClick={openEditModal}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold glass-pill rounded-full"
+          >
+            <Pencil className="w-3.5 h-3.5" /> Edit Details
+          </button>
+          <button
+            type="button"
             onClick={inviteClient}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#8b6b4a] dark:text-[#d6b38a] bg-indigo-50 rounded-lg"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#8b6b4a] dark:text-[#d6b38a] glass-pill rounded-full"
           >
             <UserPlus className="w-3.5 h-3.5" /> Invite to Portal
           </button>
@@ -216,6 +272,77 @@ function ClientProfileInner({
           )}
         </div>
       </div>
+
+      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit Client Details">
+        <form onSubmit={handleSaveEdit} className="space-y-3 text-xs">
+          <div>
+            <label className="block text-[11px] font-semibold mb-1">Contact Name *</label>
+            <input
+              type="text"
+              required
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              className="w-full px-3 py-2 rounded-2xl border border-black/10 dark:border-white/15 bg-white/75 dark:bg-white/5"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1">Company Name</label>
+            <input
+              type="text"
+              value={editCompany}
+              onChange={(e) => setEditCompany(e.target.value)}
+              className="w-full px-3 py-2 rounded-2xl border border-black/10 dark:border-white/15 bg-white/75 dark:bg-white/5"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-semibold mb-1">Email</label>
+              <input
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+                placeholder="client@example.com"
+                className="w-full px-3 py-2 rounded-2xl border border-black/10 dark:border-white/15 bg-white/75 dark:bg-white/5"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold mb-1">Phone / Contact</label>
+              <input
+                type="text"
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value)}
+                placeholder="+1 555 000 0000"
+                className="w-full px-3 py-2 rounded-2xl border border-black/10 dark:border-white/15 bg-white/75 dark:bg-white/5"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1">Address</label>
+            <input
+              type="text"
+              value={editAddress}
+              onChange={(e) => setEditAddress(e.target.value)}
+              className="w-full px-3 py-2 rounded-2xl border border-black/10 dark:border-white/15 bg-white/75 dark:bg-white/5"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold mb-1">Tax ID</label>
+            <input
+              type="text"
+              value={editTaxId}
+              onChange={(e) => setEditTaxId(e.target.value)}
+              className="w-full px-3 py-2 rounded-2xl border border-black/10 dark:border-white/15 bg-white/75 dark:bg-white/5"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={editSaving}
+            className="w-full py-2.5 font-semibold btn-espresso rounded-full disabled:opacity-50"
+          >
+            {editSaving ? "Saving..." : "Save Changes"}
+          </button>
+        </form>
+      </Modal>
     </div>
   );
 }

@@ -37,7 +37,17 @@ export function getDb(): AppDatabase {
   const driver = (process.env.DB_DRIVER?.trim() || (databaseUrl ? "pg" : "pglite")).toLowerCase();
 
   if ((driver === "pg" || driver === "postgres") && databaseUrl) {
-    const pool = new Pool({ connectionString: databaseUrl });
+    const pool = new Pool({
+      connectionString: databaseUrl,
+      ssl: databaseUrl.includes("supabase.com") ? { rejectUnauthorized: false } : undefined,
+      max: 15,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 30000,
+      keepAlive: true,
+    });
+    pool.on("error", (err) => {
+      console.error("[pg pool error]", err.message);
+    });
     globalThis.__ledgerPool = pool;
     const db = drizzlePg(pool, { schema });
     globalThis.__ledgerDb = db;
@@ -74,7 +84,10 @@ export async function ensureDbReady(): Promise<AppDatabase> {
   }
   if (!globalThis.__ledgerCompatibilityPromise || globalThis.__ledgerCompatibilityVersion !== 2) {
     globalThis.__ledgerCompatibilityVersion = 2;
-    globalThis.__ledgerCompatibilityPromise = ensureCompatibilitySchema(db);
+    globalThis.__ledgerCompatibilityPromise = ensureCompatibilitySchema(db).catch((err) => {
+      globalThis.__ledgerCompatibilityPromise = undefined;
+      throw err;
+    });
   }
   await globalThis.__ledgerCompatibilityPromise;
   if (!globalThis.__ledgerOwnerSeeded) {

@@ -215,6 +215,12 @@ function InvoiceDetailInner({
               <span className="text-slate-500">Subtotal</span>
               <span className="font-mono-num">{formatMoney(inv.subtotal || 0, inv.currency)}</span>
             </div>
+            {Number(inv.discountTotal) > 0 && (
+              <div className="flex justify-between w-60 text-emerald-700 dark:text-emerald-400">
+                <span>Discount</span>
+                <span className="font-mono-num">-{formatMoney(inv.discountTotal || 0, inv.currency)}</span>
+              </div>
+            )}
             <div className="flex justify-between w-60">
               <span className="text-slate-500">Tax</span>
               <span className="font-mono-num">{formatMoney(inv.taxTotal || 0, inv.currency)}</span>
