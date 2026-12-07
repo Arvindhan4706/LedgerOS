@@ -253,19 +253,15 @@ function EditInvoiceInner({ business }: { business: ActiveBusiness }) {
 
   if (error) {
     return (
-      <AppShell title="Edit Invoice">
-        {({ business }) => (
-          <div className="space-y-5">
-            <Link
-              href="/app/invoices"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300"
-            >
-              <ArrowLeft className="w-4 h-4" /> Back to Invoices
-            </Link>
-            <AlertBanner variant="error" message={error} />
-          </div>
-        )}
-      </AppShell>
+      <div className="space-y-5">
+        <Link
+          href="/app/invoices"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to Invoices
+        </Link>
+        <AlertBanner variant="error" message={error} />
+      </div>
     );
   }
 
