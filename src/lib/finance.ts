@@ -438,3 +438,40 @@ export function extractUpiId(text: string | null | undefined): string | null {
   const match = text.match(/[a-zA-Z0-9._-]+@[a-zA-Z0-9]+/);
   return match ? match[0] : null;
 }
+
+export function computeIndianGstBreakdown(params: {
+  taxableAmount: string | number;
+  gstRate: string | number;
+  isInterState: boolean;
+  decimals?: number;
+}) {
+  const decimals = params.decimals ?? 2;
+  const base = Decimal.max(0, toDecimal(params.taxableAmount));
+  const rate = Decimal.max(0, toDecimal(params.gstRate));
+  const totalGst = base.mul(rate).div(100);
+
+  if (params.isInterState) {
+    return {
+      cgstRate: "0.00",
+      cgstAmount: formatFixed(new Decimal(0), decimals),
+      sgstRate: "0.00",
+      sgstAmount: formatFixed(new Decimal(0), decimals),
+      igstRate: formatFixed(rate, 2),
+      igstAmount: formatFixed(totalGst, decimals),
+      totalTax: formatFixed(totalGst, decimals),
+    };
+  }
+
+  const halfRate = rate.div(2);
+  const cgst = base.mul(halfRate).div(100);
+  const sgst = totalGst.minus(cgst);
+  return {
+    cgstRate: formatFixed(halfRate, 2),
+    cgstAmount: formatFixed(cgst, decimals),
+    sgstRate: formatFixed(halfRate, 2),
+    sgstAmount: formatFixed(sgst, decimals),
+    igstRate: "0.00",
+    igstAmount: formatFixed(new Decimal(0), decimals),
+    totalTax: formatFixed(totalGst, decimals),
+  };
+}

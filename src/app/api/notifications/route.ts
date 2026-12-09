@@ -1,6 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
-import { getAuthContext } from "@/lib/auth";
+import { getAuthContext, requireBusinessAccess } from "@/lib/auth";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api";
 
 export async function GET(req: Request) {
@@ -8,27 +8,31 @@ export async function GET(req: Request) {
     const ctx = await getAuthContext();
     if (!ctx) return jsonError("Unauthorized", 401);
     const url = new URL(req.url);
-    const businessId = url.searchParams.get("businessId") || ctx.activeBusiness?.id;
+    const requestedBusinessId = url.searchParams.get("businessId");
     const db = getDb();
 
-    const [notifs, emails] = await Promise.all([
-      db
-        .select()
-        .from(schema.notifications)
-        .where(eq(schema.notifications.userId, ctx.user.id))
-        .orderBy(desc(schema.notifications.createdAt))
-        .limit(50),
-      businessId
-        ? db
-            .select()
-            .from(schema.emailLogs)
-            .where(eq(schema.emailLogs.businessId, businessId))
-            .orderBy(desc(schema.emailLogs.createdAt))
-            .limit(50)
-        : Promise.resolve([]),
-    ]);
+    let emailLogs: (typeof schema.emailLogs.$inferSelect)[] = [];
+    if (ctx.user.role === "owner") {
+      const targetBusinessId = requestedBusinessId || ctx.activeBusiness?.id;
+      if (targetBusinessId) {
+        await requireBusinessAccess(targetBusinessId, { userId: ctx.user.id, db });
+        emailLogs = await db
+          .select()
+          .from(schema.emailLogs)
+          .where(eq(schema.emailLogs.businessId, targetBusinessId))
+          .orderBy(desc(schema.emailLogs.createdAt))
+          .limit(50);
+      }
+    }
 
-    return jsonOk({ notifications: notifs, emailLogs: emails });
+    const notifs = await db
+      .select()
+      .from(schema.notifications)
+      .where(eq(schema.notifications.userId, ctx.user.id))
+      .orderBy(desc(schema.notifications.createdAt))
+      .limit(50);
+
+    return jsonOk({ notifications: notifs, emailLogs });
   } catch (err) {
     return handleApiError(err);
   }

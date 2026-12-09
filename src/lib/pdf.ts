@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { amountInWords, formatMoney } from "./finance";
+import { amountInWords, computeIndianGstBreakdown, formatMoney } from "./finance";
 
 function pdfSafe(text: string): string {
   return text
@@ -241,6 +241,15 @@ export async function generateFinancialPdf(input: DocumentPdfInput): Promise<Uin
     drawSummaryRow("Discount", pdfSafe(`-${formatMoney(input.discountTotal, input.currency)}`));
   }
   drawSummaryRow("Tax", pdfSafe(formatMoney(input.taxTotal, input.currency)));
+  if (input.currency.toUpperCase() === "INR" && Number(input.taxTotal) > 0 && Number(input.subtotal) > 0) {
+    const approxRate = (Number(input.taxTotal) / Number(input.subtotal)) * 100;
+    const gst = computeIndianGstBreakdown({
+      taxableAmount: input.subtotal,
+      gstRate: approxRate.toFixed(2),
+      isInterState: false,
+    });
+    drawSummaryRow("  CGST / SGST", pdfSafe(`${formatMoney(gst.cgstAmount, "INR")} + ${formatMoney(gst.sgstAmount, "INR")}`));
+  }
   if (input.shippingCharges && Number(input.shippingCharges) > 0) {
     drawSummaryRow("Shipping", pdfSafe(formatMoney(input.shippingCharges, input.currency)));
   }

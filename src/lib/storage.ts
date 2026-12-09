@@ -3,6 +3,16 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { SYSTEM_CONFIG } from "./config";
 
+function getSupabaseStorageConfig() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/$/, "");
+  const key = process.env.SUPABASE_SECRET_KEY?.trim();
+  const bucket = process.env.SUPABASE_STORAGE_BUCKET?.trim();
+  if (url && key && bucket) {
+    return { url, key, bucket };
+  }
+  return null;
+}
+
 function getStorageRoot(): string {
   const dir = process.env.STORAGE_LOCAL_DIR?.trim() || "storage/uploads";
   const resolved = path.resolve(process.cwd(), dir);
@@ -30,25 +40,61 @@ export function sanitizeFileName(name: string): string {
 export async function savePrivateFile(
   businessId: string,
   fileName: string,
-  buffer: Buffer
+  buffer: Buffer,
+  mimeType = "application/octet-stream"
 ): Promise<{ storageKey: string; sha256Hash: string }> {
-  const root = getStorageRoot();
   const safeBiz = businessId.replace(/[^a-zA-Z0-9-]/g, "");
+  const sha256Hash = crypto.createHash("sha256").update(buffer).digest("hex");
+  const uniqueName = `${Date.now()}-${crypto.randomBytes(12).toString("hex")}-${sanitizeFileName(fileName)}`;
+  const storageKey = `${safeBiz}/${uniqueName}`;
+
+  const sb = getSupabaseStorageConfig();
+  if (sb) {
+    const res = await fetch(`${sb.url}/storage/v1/object/${sb.bucket}/${storageKey}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${sb.key}`,
+        apikey: sb.key,
+        "Content-Type": mimeType,
+        "x-upsert": "false",
+      },
+      body: new Uint8Array(buffer),
+    });
+    if (!res.ok) {
+      throw new Error(`Supabase storage upload failed (${res.status})`);
+    }
+    return { storageKey, sha256Hash };
+  }
+
+  const root = getStorageRoot();
   const bizDir = path.join(root, safeBiz);
   if (!fs.existsSync(bizDir)) {
     fs.mkdirSync(bizDir, { recursive: true });
   }
-
-  const sha256Hash = crypto.createHash("sha256").update(buffer).digest("hex");
-  const uniqueName = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}-${sanitizeFileName(fileName)}`;
-  const storageKey = `${safeBiz}/${uniqueName}`;
   const fullPath = path.join(root, storageKey);
-
   await fs.promises.writeFile(fullPath, buffer);
   return { storageKey, sha256Hash };
 }
 
 export async function readPrivateFile(storageKey: string): Promise<Buffer> {
+  if (!storageKey || storageKey.includes("..")) {
+    throw new Error("Invalid storage path");
+  }
+
+  const sb = getSupabaseStorageConfig();
+  if (sb) {
+    const res = await fetch(`${sb.url}/storage/v1/object/authenticated/${sb.bucket}/${storageKey}`, {
+      headers: {
+        Authorization: `Bearer ${sb.key}`,
+        apikey: sb.key,
+      },
+    });
+    if (!res.ok) {
+      throw new Error(`Supabase storage read failed (${res.status})`);
+    }
+    return Buffer.from(await res.arrayBuffer());
+  }
+
   const root = getStorageRoot();
   const resolved = path.resolve(root, storageKey);
   if (!resolved.startsWith(root)) {
@@ -58,12 +104,25 @@ export async function readPrivateFile(storageKey: string): Promise<Buffer> {
 }
 
 export async function deletePrivateFile(storageKey: string): Promise<void> {
-  const root = getStorageRoot();
-  const resolved = path.resolve(root, storageKey);
-  if (!resolved.startsWith(root)) {
+  if (!storageKey || storageKey.includes("..")) {
     throw new Error("Invalid storage path");
   }
-  if (fs.existsSync(resolved)) {
+
+  const sb = getSupabaseStorageConfig();
+  if (sb) {
+    await fetch(`${sb.url}/storage/v1/object/${sb.bucket}/${storageKey}`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${sb.key}`,
+        apikey: sb.key,
+      },
+    });
+    return;
+  }
+
+  const root = getStorageRoot();
+  const resolved = path.resolve(root, storageKey);
+  if (resolved.startsWith(root) && fs.existsSync(resolved)) {
     await fs.promises.unlink(resolved);
   }
 }

@@ -340,6 +340,7 @@ function NewInvoiceInner({ business }: { business: ActiveBusiness }) {
                     </label>
                     <input
                       type="text"
+                      aria-label="Item description"
                       value={item.description}
                       onChange={(e) => {
                         const next = [...items];
@@ -353,6 +354,7 @@ function NewInvoiceInner({ business }: { business: ActiveBusiness }) {
                     <label className="block text-[11px] font-medium text-slate-500 mb-1">Qty</label>
                     <input
                       type="number"
+                      aria-label="Item quantity"
                       step="0.01"
                       value={item.quantity}
                       onChange={(e) => {
@@ -367,6 +369,7 @@ function NewInvoiceInner({ business }: { business: ActiveBusiness }) {
                     <label className="block text-[11px] font-medium text-slate-500 mb-1">Price</label>
                     <input
                       type="number"
+                      aria-label="Item unit price"
                       step="0.01"
                       value={item.unitPrice}
                       onChange={(e) => {
@@ -381,6 +384,7 @@ function NewInvoiceInner({ business }: { business: ActiveBusiness }) {
                     <label className="block text-[11px] font-medium text-slate-500 mb-1">Tax %</label>
                     <input
                       type="number"
+                      aria-label="Item tax rate"
                       step="0.01"
                       value={item.taxRate}
                       onChange={(e) => {

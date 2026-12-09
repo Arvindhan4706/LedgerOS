@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, Link2, Plus, Trash2, ExternalLink, Download, CheckCircle2, Send } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { StatusBadge } from "@/components/UiPrimitives";
+import { BulkTaskImportModal } from "@/components/BulkTaskImportModal";
 
 function OwnerProjectDetailInner({ projectId }: { projectId: string }) {
   const [data, setData] = useState<{
@@ -28,6 +29,7 @@ function OwnerProjectDetailInner({ projectId }: { projectId: string }) {
   const [linkUrl, setLinkUrl] = useState("");
   const [linkClientVisible, setLinkClientVisible] = useState(false);
   const [linkError, setLinkError] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
 
   const load = async () => {
     const res = await fetch(`/api/projects/${projectId}`);
@@ -134,6 +136,25 @@ function OwnerProjectDetailInner({ projectId }: { projectId: string }) {
           {Boolean(p.clientFeedback) && <div className="mt-1">{String(p.clientFeedback)}</div>}
         </div>
       )}
+
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => setImportOpen(true)}
+          className="px-3 py-1.5 text-xs font-medium rounded-lg border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20"
+        >
+          Bulk Import Milestones &amp; Tasks
+        </button>
+      </div>
+
+      <BulkTaskImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        businessId={String(data.project.businessId || "")}
+        projectId={projectId}
+        clientId={data.client?.id}
+        onSuccess={load}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Milestones */}
