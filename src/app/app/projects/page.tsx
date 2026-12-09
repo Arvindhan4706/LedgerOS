@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { FolderKanban, Plus } from "lucide-react";
+import { FolderKanban, Plus, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
 import { toDateKey } from "@/lib/date";
@@ -88,7 +88,23 @@ function ProjectsInner({ business }: { business: ActiveBusiness }) {
             >
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-bold truncate">{p.name}</h3>
-                <StatusBadge status={p.status} />
+                <div className="flex items-center gap-1.5">
+                  <StatusBadge status={p.status} />
+                  <button
+                    type="button"
+                    onClick={async (e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (!confirm(`Delete project "${p.name}"?`)) return;
+                      await fetch(`/api/projects/${p.id}?businessId=${business.id}`, { method: "DELETE" });
+                      load();
+                    }}
+                    title="Delete project"
+                    className="p-1 text-rose-600 hover:bg-rose-50 rounded"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
               <div className="text-xs text-slate-500">{p.clientName}</div>
               <div>

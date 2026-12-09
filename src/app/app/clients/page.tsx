@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Users, Plus, Search, Download } from "lucide-react";
+import { Users, Plus, Search, Download, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
 
@@ -141,7 +141,21 @@ function ClientsInner({ business }: { business: ActiveBusiness }) {
                     <td className="py-3 px-4 text-xs text-slate-500">{c.phone || "—"}</td>
                     <td className="py-3 px-4 font-mono text-xs">{c.currency || "—"}</td>
                     <td className="py-3 px-5 text-right">
-                      <StatusBadge status={c.status} />
+                      <div className="inline-flex items-center gap-2">
+                        <StatusBadge status={c.status} />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!confirm(`Delete client "${c.companyName || c.name}"?`)) return;
+                            await fetch(`/api/clients/${c.id}?businessId=${business.id}`, { method: "DELETE" });
+                            load();
+                          }}
+                          title="Delete client"
+                          className="p-1 text-rose-600 hover:bg-rose-50 rounded"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

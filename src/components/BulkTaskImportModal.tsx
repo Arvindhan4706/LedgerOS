@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { CALIBRATION_ROADMAP_PRESET } from "@/lib/task-importer";
 
 interface BulkTaskImportModalProps {
   open: boolean;
@@ -70,14 +69,7 @@ export function BulkTaskImportModal({
           </button>
         </div>
 
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setMarkdown(CALIBRATION_ROADMAP_PRESET)}
-            className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20"
-          >
-            Load 10-Milestone Roadmap (107 Tasks)
-          </button>
+        <div className="mb-3">
           <span className="text-[11px] text-slate-500">
             Paste Milestone headings and <code>- [ ] TASK — Title</code> lines. Order is preserved.
           </span>

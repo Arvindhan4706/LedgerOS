@@ -58,6 +58,43 @@ export async function POST(req: Request) {
   }
 }
 
+const patchProductSchema = z.object({
+  id: z.string().uuid(),
+  businessId: z.string().uuid(),
+  name: z.string().min(1).max(120).optional(),
+  description: z.string().max(1000).nullable().optional(),
+  unitPrice: z.union([z.number(), z.string()]).optional(),
+  taxRate: z.union([z.number(), z.string()]).optional(),
+  unit: z.string().max(30).optional(),
+});
+
+export async function PATCH(req: Request) {
+  try {
+    const body = await req.json();
+    const input = patchProductSchema.parse(body);
+    const { business } = await requireBusinessAccess(input.businessId);
+    const db = await ensureDbReady();
+
+    const updates: Record<string, unknown> = {};
+    if (input.name !== undefined) updates.name = input.name;
+    if (input.description !== undefined) updates.description = input.description;
+    if (input.unitPrice !== undefined) updates.unitPrice = Number(input.unitPrice).toFixed(4);
+    if (input.taxRate !== undefined) updates.taxRate = Number(input.taxRate).toFixed(4);
+    if (input.unit !== undefined) updates.unit = input.unit;
+
+    const [updated] = await db
+      .update(schema.productsServices)
+      .set(updates)
+      .where(and(eq(schema.productsServices.id, input.id), eq(schema.productsServices.businessId, business.id)))
+      .returning();
+
+    if (!updated) return jsonOk({ product: null }, 404);
+    return jsonOk({ product: updated });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
 export async function DELETE(req: Request) {
   try {
     const url = new URL(req.url);

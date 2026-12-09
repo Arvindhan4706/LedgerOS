@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { TrendingUp, Plus, Download, Trash2 } from "lucide-react";
+import { TrendingUp, Plus, Download, Pencil, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal } from "@/components/UiPrimitives";
 import { formatMoney } from "@/lib/finance";
@@ -37,12 +37,15 @@ function IncomeInner({ business }: { business: ActiveBusiness }) {
     load();
   }, [business.id]);
 
+  const [editingId, setEditingId] = useState<string | null>(null);
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await fetch("/api/income", {
-      method: "POST",
+      method: editingId ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        ...(editingId ? { id: editingId } : {}),
         businessId: business.id,
         source,
         category: category || undefined,
@@ -54,6 +57,7 @@ function IncomeInner({ business }: { business: ActiveBusiness }) {
     });
     if (res.ok) {
       setOpen(false);
+      setEditingId(null);
       setSource("");
       setDescription("");
       setAmount("");
@@ -117,13 +121,30 @@ function IncomeInner({ business }: { business: ActiveBusiness }) {
                   </td>
                   <td className="py-3 px-5 text-right">
                     {!r.paymentId && (
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(r.id)}
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingId(r.id);
+                            setSource(r.source || "");
+                            setCategory(r.category || "");
+                            setDescription(r.description || "");
+                            setAmount(String(r.amount || ""));
+                            setOpen(true);
+                          }}
+                          title="Edit income"
+                          className="p-1 text-slate-600 hover:bg-slate-100 rounded mr-1"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(r.id)}
                         className="p-1 text-rose-600 hover:bg-rose-50 rounded"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
+                      </>
                     )}
                   </td>
                 </tr>

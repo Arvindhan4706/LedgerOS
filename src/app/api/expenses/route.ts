@@ -73,6 +73,47 @@ export async function POST(req: Request) {
   }
 }
 
+const patchExpenseSchema = z.object({
+  id: z.string().uuid(),
+  businessId: z.string().uuid(),
+  category: z.string().min(1).max(80).optional(),
+  vendor: z.string().max(120).nullable().optional(),
+  description: z.string().min(1).max(200).optional(),
+  amount: z.union([z.number(), z.string()]).optional(),
+  expenseDate: z.string().optional(),
+  taxDeductible: z.boolean().optional(),
+  notes: z.string().max(1000).nullable().optional(),
+});
+
+export async function PATCH(req: Request) {
+  try {
+    const body = await req.json();
+    const input = patchExpenseSchema.parse(body);
+    const { business } = await requireBusinessAccess(input.businessId);
+    const db = await ensureDbReady();
+
+    const updates: Record<string, unknown> = {};
+    if (input.category !== undefined) updates.category = input.category;
+    if (input.vendor !== undefined) updates.vendor = input.vendor;
+    if (input.description !== undefined) updates.description = input.description;
+    if (input.amount !== undefined) updates.amount = Number(input.amount).toFixed(4);
+    if (input.expenseDate !== undefined) updates.expenseDate = new Date(input.expenseDate);
+    if (input.taxDeductible !== undefined) updates.taxDeductible = input.taxDeductible;
+    if (input.notes !== undefined) updates.notes = input.notes;
+
+    const [updated] = await db
+      .update(schema.expenses)
+      .set(updates)
+      .where(and(eq(schema.expenses.id, input.id), eq(schema.expenses.businessId, business.id)))
+      .returning();
+
+    if (!updated) return jsonError("Expense not found", 404);
+    return jsonOk({ expense: updated });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
 export async function DELETE(req: Request) {
   try {
     const url = new URL(req.url);

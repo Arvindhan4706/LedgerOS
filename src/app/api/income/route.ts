@@ -66,6 +66,43 @@ export async function POST(req: Request) {
   }
 }
 
+const patchIncomeSchema = z.object({
+  id: z.string().uuid(),
+  businessId: z.string().uuid(),
+  source: z.string().min(1).max(120).optional(),
+  category: z.string().min(1).max(80).optional(),
+  amount: z.union([z.number(), z.string()]).optional(),
+  receivedDate: z.string().optional(),
+  notes: z.string().max(1000).nullable().optional(),
+});
+
+export async function PATCH(req: Request) {
+  try {
+    const body = await req.json();
+    const input = patchIncomeSchema.parse(body);
+    const { business } = await requireBusinessAccess(input.businessId);
+    const db = await ensureDbReady();
+
+    const updates: Record<string, unknown> = {};
+    if (input.source !== undefined) updates.source = input.source;
+    if (input.category !== undefined) updates.category = input.category;
+    if (input.amount !== undefined) updates.amount = new Decimal(input.amount).toFixed(4);
+    if (input.receivedDate !== undefined) updates.receivedDate = new Date(input.receivedDate);
+    if (input.notes !== undefined) updates.notes = input.notes;
+
+    const [updated] = await db
+      .update(schema.incomeEntries)
+      .set(updates)
+      .where(and(eq(schema.incomeEntries.id, input.id), eq(schema.incomeEntries.businessId, business.id)))
+      .returning();
+
+    if (!updated) return jsonError("Income entry not found", 404);
+    return jsonOk({ income: updated });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
 export async function DELETE(req: Request) {
   try {
     const url = new URL(req.url);

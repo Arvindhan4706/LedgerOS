@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Package, Plus, Trash2 } from "lucide-react";
+import { Package, Plus, Pencil, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal } from "@/components/UiPrimitives";
 import { formatMoney } from "@/lib/finance";
@@ -34,12 +34,15 @@ function ProductsInner({ business }: { business: ActiveBusiness }) {
     load();
   }, [business.id]);
 
+  const [editingId, setEditingId] = useState<string | null>(null);
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await fetch("/api/products", {
-      method: "POST",
+      method: editingId ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        ...(editingId ? { id: editingId } : {}),
         businessId: business.id,
         name,
         description: description || undefined,
@@ -50,6 +53,7 @@ function ProductsInner({ business }: { business: ActiveBusiness }) {
     });
     if (res.ok) {
       setOpen(false);
+      setEditingId(null);
       setName("");
       setDescription("");
       setUnitPrice("");
@@ -95,13 +99,31 @@ function ProductsInner({ business }: { business: ActiveBusiness }) {
                   {p.unit ? ` / ${p.unit}` : ""} · Tax {Number(p.taxRate)}%
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => handleDelete(p.id)}
-                className="p-1 text-rose-600 hover:bg-rose-50 rounded"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingId(p.id);
+                    setName(p.name || "");
+                    setDescription(p.description || "");
+                    setUnit(p.unit || "");
+                    setUnitPrice(String(p.unitPrice || ""));
+                    setTaxRate(String(p.taxRate || ""));
+                    setOpen(true);
+                  }}
+                  title="Edit product"
+                  className="p-1 text-slate-600 hover:bg-slate-100 rounded"
+                >
+                  <Pencil className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(p.id)}
+                  className="p-1 text-rose-600 hover:bg-rose-50 rounded"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           ))}
         </div>

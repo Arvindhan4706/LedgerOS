@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Wallet, Plus, Download, Trash2 } from "lucide-react";
+import { Wallet, Plus, Download, Pencil, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal } from "@/components/UiPrimitives";
 import { formatMoney } from "@/lib/finance";
@@ -38,12 +38,15 @@ function ExpensesInner({ business }: { business: ActiveBusiness }) {
     load();
   }, [business.id]);
 
+  const [editingId, setEditingId] = useState<string | null>(null);
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = await fetch("/api/expenses", {
-      method: "POST",
+      method: editingId ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        ...(editingId ? { id: editingId } : {}),
         businessId: business.id,
         vendor: vendor || undefined,
         categoryName: categoryName || undefined,
@@ -56,6 +59,7 @@ function ExpensesInner({ business }: { business: ActiveBusiness }) {
     });
     if (res.ok) {
       setOpen(false);
+      setEditingId(null);
       setVendor("");
       setCategoryName("");
       setDescription("");
@@ -121,6 +125,21 @@ function ExpensesInner({ business }: { business: ActiveBusiness }) {
                     {formatMoney(ex.amount, ex.currency)}
                   </td>
                   <td className="py-3 px-5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingId(ex.id);
+                        setVendor(ex.vendor || "");
+                        setCategoryName(ex.categoryName || "");
+                        setDescription(ex.description || "");
+                        setAmount(String(ex.amount || ""));
+                        setOpen(true);
+                      }}
+                      title="Edit expense"
+                      className="p-1 text-slate-600 hover:bg-slate-100 rounded mr-1"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleDelete(ex.id)}
