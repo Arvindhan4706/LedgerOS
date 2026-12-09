@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileCheck2, Plus, ArrowRightCircle } from "lucide-react";
+import { FileCheck2, Plus, ArrowRightCircle, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
 import { formatMoney } from "@/lib/finance";
@@ -124,11 +124,23 @@ function EstimatesInner({ business }: { business: ActiveBusiness }) {
                       <button
                         type="button"
                         onClick={() => handleConvert(est.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#8b6b4a] dark:text-[#d6b38a] bg-indigo-50 rounded-lg"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-[#8b6b4a] dark:text-[#d6b38a] bg-indigo-50 rounded-lg mr-1.5"
                       >
                         <ArrowRightCircle className="w-3.5 h-3.5" /> Convert to Invoice
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!confirm(`Delete estimate ${est.estimateNumber}?`)) return;
+                        await fetch(`/api/estimates/${est.id}?businessId=${business.id}`, { method: "DELETE" });
+                        load();
+                      }}
+                      title="Delete estimate"
+                      className="p-1 text-rose-600 hover:bg-rose-50 rounded inline-flex"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </td>
                 </tr>
               ))}

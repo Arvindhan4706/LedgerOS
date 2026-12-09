@@ -122,3 +122,27 @@ export async function PATCH(req: Request) {
     return handleApiError(err);
   }
 }
+
+export async function DELETE(req: Request) {
+  try {
+    const url = new URL(req.url);
+    const id = url.searchParams.get("id");
+    const businessId = url.searchParams.get("businessId");
+    if (!id || !businessId) return jsonError("id and businessId are required", 400);
+
+    await requireBusinessAccess(businessId);
+    const db = await ensureDbReady();
+    await db
+      .delete(schema.recurringBillingSchedules)
+      .where(
+        and(
+          eq(schema.recurringBillingSchedules.id, id),
+          eq(schema.recurringBillingSchedules.businessId, businessId)
+        )
+      );
+
+    return jsonOk({ deleted: true });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}

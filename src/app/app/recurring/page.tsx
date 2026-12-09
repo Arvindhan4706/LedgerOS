@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Repeat, Plus, Play } from "lucide-react";
+import { Repeat, Plus, Play, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { AlertBanner, EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
 import { toDateKey, todayKey } from "@/lib/date";
@@ -155,6 +155,18 @@ function RecurringInner({ business }: { business: ActiveBusiness }) {
                         Resume
                       </button>
                     ) : null}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!confirm("Delete this recurring schedule?")) return;
+                        await fetch(`/api/recurring?id=${s.id}&businessId=${business.id}`, { method: "DELETE" });
+                        load();
+                      }}
+                      title="Delete schedule"
+                      className="p-1 ml-2 text-rose-600 hover:bg-rose-50 rounded inline-flex"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </td>
                 </tr>
               ))}

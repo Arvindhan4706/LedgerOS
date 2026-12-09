@@ -73,6 +73,45 @@ export async function POST(req: Request) {
   }
 }
 
+const patchTemplateSchema = z.object({
+  id: z.string().uuid(),
+  businessId: z.string().uuid(),
+  name: z.string().min(1).max(120).optional(),
+  headerText: z.string().max(1000).nullable().optional(),
+  footerText: z.string().max(1000).nullable().optional(),
+  termsText: z.string().max(2000).nullable().optional(),
+  accentColor: z.string().max(30).optional(),
+  isDefault: z.boolean().optional(),
+});
+
+export async function PATCH(req: Request) {
+  try {
+    const body = await req.json();
+    const input = patchTemplateSchema.parse(body);
+    const { business } = await requireBusinessAccess(input.businessId);
+    const db = await ensureDbReady();
+
+    const updates: Record<string, unknown> = {};
+    if (input.name !== undefined) updates.name = input.name;
+    if (input.headerText !== undefined) updates.headerText = input.headerText;
+    if (input.footerText !== undefined) updates.footerText = input.footerText;
+    if (input.termsText !== undefined) updates.termsText = input.termsText;
+    if (input.accentColor !== undefined) updates.accentColor = input.accentColor;
+    if (input.isDefault !== undefined) updates.isDefault = input.isDefault;
+
+    const [updated] = await db
+      .update(schema.invoiceTemplates)
+      .set(updates)
+      .where(and(eq(schema.invoiceTemplates.id, input.id), eq(schema.invoiceTemplates.businessId, business.id)))
+      .returning();
+
+    if (!updated) return jsonError("Template not found", 404);
+    return jsonOk({ template: updated });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
 export async function DELETE(req: Request) {
   try {
     const url = new URL(req.url);

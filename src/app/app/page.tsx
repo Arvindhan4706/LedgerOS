@@ -17,6 +17,7 @@ import {
 import { AppShell, type ActiveBusiness, type SessionUser } from "@/components/AppShell";
 import { EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
 import { ClockWidget } from "@/components/ClockWidget";
+import { ClockWidgetCollection } from "@/components/widgets/ClockWidgetCollection";
 import { formatMoney } from "@/lib/finance";
 import { dateKeyAfter, toDateKey, todayKey } from "@/lib/date";
 
@@ -737,6 +738,8 @@ function DashboardInner({ user, business }: { user: SessionUser; business: Activ
           </button>
         </form>
       </Modal>
+
+      <ClockWidgetCollection businessId={business.id} />
     </div>
   );
 }
