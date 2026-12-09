@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { AlertBanner, EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
+import { BulkTaskImportModal } from "@/components/BulkTaskImportModal";
 import { toDateKey, todayKey } from "@/lib/date";
 
 interface TaskComment {
@@ -60,6 +61,7 @@ export function ClientTasksPanel({
   const [tasks, setTasks] = useState<ClientTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -220,18 +222,35 @@ export function ClientTasksPanel({
             />
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditing(null);
-            setError("");
-            setModalOpen(true);
-          }}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold btn-espresso rounded-full"
-        >
-          <Plus className="w-3.5 h-3.5" /> New Task
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setImportOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-full border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20"
+          >
+            Bulk Import
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(null);
+              setError("");
+              setModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold btn-espresso rounded-full"
+          >
+            <Plus className="w-3.5 h-3.5" /> New Task
+          </button>
+        </div>
       </div>
+
+      <BulkTaskImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        businessId={businessId}
+        clientId={clientId}
+        onSuccess={load}
+      />
 
       {/* Task list */}
       {tasks.length === 0 ? (

@@ -41,13 +41,17 @@ export async function createSession(
 
 export async function setSessionCookies(token: string, expiresAt: Date) {
   const cookieStore = await cookies();
-  const isProd = process.env.NODE_ENV === "production";
+  const isHttpsProd =
+    process.env.NODE_ENV === "production" &&
+    (process.env.VERCEL === "1" || Boolean(process.env.NEXT_PUBLIC_APP_URL?.startsWith("https://")));
+  const maxAge = Math.max(1, Math.floor((expiresAt.getTime() - Date.now()) / 1000));
   cookieStore.set(SYSTEM_CONFIG.security.sessionCookieName, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: isProd,
+    secure: isHttpsProd,
     path: "/",
     expires: expiresAt,
+    maxAge,
   });
 }
 
