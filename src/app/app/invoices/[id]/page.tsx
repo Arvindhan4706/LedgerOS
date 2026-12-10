@@ -132,6 +132,28 @@ function InvoiceDetailInner({
               <Edit2 className="w-3.5 h-3.5" /> Edit Draft
             </Link>
           )}
+          {inv.status === "draft" && (
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await fetch(`/api/invoices/${invoiceId}/send`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ businessId: business.id }),
+                });
+                if (res.ok) {
+                  setFeedback({ type: "success", msg: "Invoice is now visible in the Client Portal." });
+                  load();
+                } else {
+                  const err = await res.json().catch(() => ({}));
+                  setFeedback({ type: "error", msg: err.error || "Failed to publish invoice to Client Portal." });
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
+            >
+              Make Visible in Client Portal
+            </button>
+          )}
           {Number(inv.balanceDue) > 0 && !["void", "cancelled"].includes(inv.status!) && (
             <button
               type="button"
