@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, Download, Send, CreditCard, MessageCircle, Link2, Edit2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { AlertBanner, Modal, StatusBadge } from "@/components/UiPrimitives";
+import { ActionButton } from "@/components/ui/action-button";
 import { buildUpiUri, extractUpiId, formatMoney } from "@/lib/finance";
 
 function InvoiceDetailInner({
@@ -133,26 +134,29 @@ function InvoiceDetailInner({
             </Link>
           )}
           {inv.status === "draft" && (
-            <button
-              type="button"
+            <ActionButton
+              idleText="Make Visible in Client Portal"
+              loadingText="Publishing..."
+              successText="Visible in Portal"
+              errorText="Publish Failed"
+              toastOnSuccess="Invoice is now visible in the Client Portal."
               onClick={async () => {
                 const res = await fetch(`/api/invoices/${invoiceId}/send`, {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ businessId: business.id }),
                 });
-                if (res.ok) {
-                  setFeedback({ type: "success", msg: "Invoice is now visible in the Client Portal." });
-                  load();
-                } else {
+                if (!res.ok) {
                   const err = await res.json().catch(() => ({}));
-                  setFeedback({ type: "error", msg: err.error || "Failed to publish invoice to Client Portal." });
+                  const msg = err.error || "Failed to publish invoice to Client Portal.";
+                  setFeedback({ type: "error", msg });
+                  throw new Error(msg);
                 }
+                setFeedback({ type: "success", msg: "Invoice is now visible in the Client Portal." });
+                load();
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
-            >
-              Make Visible in Client Portal
-            </button>
+              className="px-3.5 py-1.5 text-xs font-semibold rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
+            />
           )}
           {Number(inv.balanceDue) > 0 && !["void", "cancelled"].includes(inv.status!) && (
             <button
