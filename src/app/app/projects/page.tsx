@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { FolderKanban, Plus, Trash2 } from "lucide-react";
+import { FolderKanban, Plus, Archive, RotateCcw, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
 import { toDateKey } from "@/lib/date";
@@ -90,6 +90,32 @@ function ProjectsInner({ business }: { business: ActiveBusiness }) {
                 <h3 className="text-sm font-bold truncate">{p.name}</h3>
                 <div className="flex items-center gap-1.5">
                   <StatusBadge status={p.status} />
+                  <button
+                    type="button"
+                    onClick={async (e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const nextStatus = p.status === "archived" ? "active" : "archived";
+                      await fetch(`/api/projects/${p.id}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          businessId: business.id,
+                          action: "update_project",
+                          status: nextStatus,
+                        }),
+                      });
+                      load();
+                    }}
+                    title={p.status === "archived" ? "Restore project" : "Archive project"}
+                    className="p-1 text-slate-600 hover:bg-slate-100 rounded"
+                  >
+                    {p.status === "archived" ? (
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    ) : (
+                      <Archive className="w-3.5 h-3.5" />
+                    )}
+                  </button>
                   <button
                     type="button"
                     onClick={async (e) => {

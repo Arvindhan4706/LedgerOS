@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Users, Plus, Search, Download, Trash2 } from "lucide-react";
+import { Users, Plus, Search, Download, Archive, RotateCcw, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
 
@@ -143,6 +143,26 @@ function ClientsInner({ business }: { business: ActiveBusiness }) {
                     <td className="py-3 px-5 text-right">
                       <div className="inline-flex items-center gap-2">
                         <StatusBadge status={c.status} />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const nextStatus = c.status === "archived" ? "active" : "archived";
+                            await fetch(`/api/clients/${c.id}`, {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ businessId: business.id, status: nextStatus }),
+                            });
+                            load();
+                          }}
+                          title={c.status === "archived" ? "Restore client" : "Archive client"}
+                          className="p-1 text-slate-600 hover:bg-slate-100 rounded"
+                        >
+                          {c.status === "archived" ? (
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          ) : (
+                            <Archive className="w-3.5 h-3.5" />
+                          )}
+                        </button>
                         <button
                           type="button"
                           onClick={async () => {

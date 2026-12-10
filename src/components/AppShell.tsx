@@ -150,14 +150,26 @@ export function AppShell({
       }
       setUser(data.user);
       setActiveBusiness(data.activeBusiness || null);
-      fetch("/api/notifications")
-        .then((r) => (r.ok ? r.json() : null))
-        .then((n) => {
-          if (n?.notifications) {
-            setUnreadCount(n.notifications.filter((x: { isRead: boolean }) => !x.isRead).length);
-          }
-        })
-        .catch(() => {});
+      try {
+        const cachedNotifRaw = sessionStorage.getItem("ledgeros_unread_cache");
+        const cachedNotif = cachedNotifRaw ? (JSON.parse(cachedNotifRaw) as { at: number; count: number }) : null;
+        if (cachedNotif && Date.now() - cachedNotif.at < 60_000) {
+          setUnreadCount(cachedNotif.count);
+        } else {
+          fetch("/api/notifications")
+            .then((r) => (r.ok ? r.json() : null))
+            .then((n) => {
+              if (n?.notifications) {
+                const count = n.notifications.filter((x: { isRead: boolean }) => !x.isRead).length;
+                setUnreadCount(count);
+                sessionStorage.setItem("ledgeros_unread_cache", JSON.stringify({ at: Date.now(), count }));
+              }
+            })
+            .catch(() => {});
+        }
+      } catch {
+        // ignore storage errors
+      }
       if (!data.activeBusiness) {
         router.push("/onboarding");
         return;

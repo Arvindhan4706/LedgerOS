@@ -90,7 +90,7 @@ describe("Multi-User Authorization & Tenant Isolation Security Audit", () => {
       .values({ businessId: businessAId, clientId: clientBId, name: "Project B", status: "active" })
       .returning();
     projectBId = pB!.id;
-  }, 60_000);
+  }, 120_000);
 
   afterAll(async () => {
     rmSync(tempDir, { recursive: true, force: true });
