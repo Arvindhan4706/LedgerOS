@@ -39,29 +39,47 @@ export async function POST(
       .where(eq(schema.clients.id, invoice.clientId))
       .limit(1);
 
+    const [clientUser] = await db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.clientId, invoice.clientId))
+      .limit(1);
+
     const recipient = input.toEmail || client?.email;
-    if (!recipient) {
-      return jsonError("Client email address is required to send invoice", 400);
+    if (!recipient && !clientUser) {
+      return jsonError("Client email address or portal account is required to send invoice", 400);
     }
 
     const rawShareToken = generateToken(24);
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
     const shareUrl = `${appUrl}/portal/invoice/${rawShareToken}`;
 
-    const emailResult = await sendEmail(
-      {
-        businessId: business.id,
-        to: recipient,
-        subject: `Invoice ${invoice.invoiceNumber} from ${business.name}`,
-        html: `
+    const emailResult = recipient
+      ? await sendEmail(
+          {
+            businessId: business.id,
+            to: recipient,
+            subject: `Invoice ${invoice.invoiceNumber} from ${business.name}`,
+            html: `
           <p>Hello ${client?.name || ""},</p>
           <p>${input.message || `Please find your invoice ${invoice.invoiceNumber} for ${formatMoney(invoice.grandTotal, invoice.currency)}.`}</p>
           <p>Due Date: ${toDateKey(invoice.dueDate)}</p>
           <p><a href="${shareUrl}">View & Pay Invoice Online</a></p>
         `,
-      },
-      db
-    );
+          },
+          db
+        )
+      : { sent: false, reason: "no_email_in_app_only" };
+
+    if (clientUser) {
+      await db.insert(schema.notifications).values({
+        userId: clientUser.id,
+        type: "invoice_sent",
+        title: `New Invoice ${invoice.invoiceNumber}`,
+        message: `You received invoice ${invoice.invoiceNumber} for ${formatMoney(invoice.grandTotal, invoice.currency)} (Due ${toDateKey(invoice.dueDate)}).`,
+        linkUrl: "/client/invoices",
+      });
+    }
 
     const nextStatus = invoice.status === "draft" ? "sent" : invoice.status;
     await db
