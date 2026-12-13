@@ -73,6 +73,8 @@ const patchInvoiceSchema = z.object({
   notes: z.string().optional(),
   terms: z.string().optional(),
   paymentInstructions: z.string().optional(),
+  discountType: z.enum(["percentage", "fixed"]).nullable().optional(),
+  discountValue: z.union([z.number(), z.string()]).optional(),
   items: z
     .array(
       z.object({
@@ -203,12 +205,24 @@ export async function PATCH(
       if (input.paymentInstructions !== undefined) {
         updates.paymentInstructions = input.paymentInstructions;
       }
+      if (input.discountType !== undefined) {
+        updates.discountType = input.discountType;
+      }
+      if (input.discountValue !== undefined) {
+        updates.discountValue = String(input.discountValue);
+      }
 
       if (input.items) {
+        const effectiveDiscountType =
+          input.discountType !== undefined
+            ? input.discountType
+            : (existing.discountType as "percentage" | "fixed" | null);
+        const effectiveDiscountValue =
+          input.discountValue !== undefined ? input.discountValue : existing.discountValue;
         const totals = computeInvoiceTotals({
           items: input.items,
-          invoiceDiscountType: existing.discountType as "percentage" | "fixed" | null,
-          invoiceDiscountValue: existing.discountValue,
+          invoiceDiscountType: effectiveDiscountType,
+          invoiceDiscountValue: effectiveDiscountValue,
           amountPaid: existing.amountPaid,
         });
         updates.subtotal = totals.subtotal;
