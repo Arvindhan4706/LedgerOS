@@ -125,14 +125,34 @@ function InvoiceDetailInner({
           >
             <Send className="w-3.5 h-3.5" /> Send Email & Link
           </button>
-          {inv.status === "draft" && (
+          {!["void", "cancelled"].includes(inv.status || "") && (
             <Link
               href={`/app/invoices/${inv.id}/edit`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#8b6b4a] dark:text-[#d6b38a] border border-[#8b6b4a] dark:border-[#d6b38a] rounded-lg"
             >
-              <Edit2 className="w-3.5 h-3.5" /> Edit Draft
+              <Edit2 className="w-3.5 h-3.5" /> {inv.status === "draft" ? "Edit Draft" : "Edit Invoice"}
             </Link>
           )}
+          <ActionButton
+            idleText="Import to Estimate"
+            loadingText="Creating Estimate..."
+            successText="Estimate Created"
+            errorText="Failed"
+            toastOnSuccess="Invoice imported into a new Estimate."
+            onClick={async () => {
+              const res = await fetch(`/api/invoices/${inv.id}/convert-to-estimate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ businessId: business.id }),
+              });
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.error || "Failed to import invoice to estimate");
+              }
+              setFeedback({ type: "success", msg: "Invoice imported into a new Estimate (see Estimates page)." });
+            }}
+            className="px-3 py-1.5 text-xs font-semibold border border-black/10 dark:border-white/15 glass-card rounded-lg"
+          />
           {inv.status === "draft" && (
             <ActionButton
               idleText="Make Visible in Client Portal"

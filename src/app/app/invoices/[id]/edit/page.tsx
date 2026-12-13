@@ -118,9 +118,8 @@ function EditInvoiceInner({ business }: { business: ActiveBusiness }) {
       const d = invData;
       const inv = d.invoice;
 
-      // Only draft invoices can be edited
-      if (inv.status !== "draft") {
-        setError("Only draft invoices can be edited.");
+      if (["void", "cancelled"].includes(inv.status)) {
+        setError("Void or cancelled invoices cannot be edited.");
         setLoading(false);
         return;
       }
