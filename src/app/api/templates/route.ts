@@ -77,10 +77,12 @@ const patchTemplateSchema = z.object({
   id: z.string().uuid(),
   businessId: z.string().uuid(),
   name: z.string().min(1).max(120).optional(),
+  layoutType: z.string().max(40).optional(),
+  primaryColor: z.string().max(16).optional(),
+  accentColor: z.string().max(16).optional(),
   headerText: z.string().max(1000).nullable().optional(),
   footerText: z.string().max(1000).nullable().optional(),
-  termsText: z.string().max(2000).nullable().optional(),
-  accentColor: z.string().max(30).optional(),
+  showLogo: z.boolean().optional(),
   isDefault: z.boolean().optional(),
 });
 
@@ -92,11 +94,13 @@ export async function PATCH(req: Request) {
     const db = await ensureDbReady();
 
     const updates: Record<string, unknown> = {};
-    if (input.name !== undefined) updates.name = input.name;
+    if (input.name !== undefined) updates.name = input.name.trim();
+    if (input.layoutType !== undefined) updates.layoutType = input.layoutType;
+    if (input.primaryColor !== undefined) updates.primaryColor = input.primaryColor;
+    if (input.accentColor !== undefined) updates.accentColor = input.accentColor;
     if (input.headerText !== undefined) updates.headerText = input.headerText;
     if (input.footerText !== undefined) updates.footerText = input.footerText;
-    if (input.termsText !== undefined) updates.termsText = input.termsText;
-    if (input.accentColor !== undefined) updates.accentColor = input.accentColor;
+    if (input.showLogo !== undefined) updates.showLogo = input.showLogo;
     if (input.isDefault !== undefined) updates.isDefault = input.isDefault;
 
     const [updated] = await db

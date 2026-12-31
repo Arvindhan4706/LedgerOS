@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { CreditCard } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { AlertBanner, EmptyState, StatusBadge } from "@/components/UiPrimitives";
+import { ActionButton } from "@/components/ui/action-button";
 import { formatMoney } from "@/lib/finance";
 import { toDateKey } from "@/lib/date";
 
@@ -15,6 +16,7 @@ interface PaymentRow {
   currency: string;
   paymentMethod: string;
   provider: string | null;
+  referenceNumber: string | null;
   paymentType: string;
   status: string;
   paidAt: string;
@@ -23,17 +25,34 @@ interface PaymentRow {
 function PaymentsInner({ business }: { business: ActiveBusiness }) {
   const [payments, setPayments] = useState<PaymentRow[]>([]);
 
-  useEffect(() => {
+  const load = () => {
     fetch(`/api/payments?businessId=${business.id}`)
       .then((r) => r.json())
       .then((d) => setPayments(d.payments || []));
+  };
+
+  useEffect(() => {
+    load();
   }, [business.id]);
+
+  const handleVerify = async (paymentId: string, action: "approve" | "reject") => {
+    const res = await fetch("/api/payments", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ businessId: business.id, paymentId, action }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || "Action failed");
+    }
+    load();
+  };
 
   return (
     <div className="space-y-5">
       <AlertBanner
         variant="info"
-        message="Online payment gateways (Stripe, Razorpay, PayPal) verify transactions exclusively via signed server-side webhooks. Configure provider keys in Environment / Settings."
+        message="Clients can pay via UPI / bank transfer directly in the Client Portal or invoice share link and submit their UTR reference. Review pending submissions below and click Confirm to apply them to the invoice balance."
       />
 
       {payments.length === 0 ? (
@@ -51,8 +70,9 @@ function PaymentsInner({ business }: { business: ActiveBusiness }) {
                 <th className="py-3 px-4">Invoice</th>
                 <th className="py-3 px-4">Client</th>
                 <th className="py-3 px-4">Method</th>
+                <th className="py-3 px-4">Reference</th>
                 <th className="py-3 px-4 text-right">Amount</th>
-                <th className="py-3 px-5 text-right">Status</th>
+                <th className="py-3 px-5 text-right">Status / Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-black/5 dark:divide-white/10">
@@ -64,11 +84,35 @@ function PaymentsInner({ business }: { business: ActiveBusiness }) {
                   <td className="py-3 px-4 font-mono text-xs">{p.invoiceNumber || "Advance"}</td>
                   <td className="py-3 px-4">{p.clientName || "—"}</td>
                   <td className="py-3 px-4 text-xs">{p.paymentMethod}</td>
+                  <td className="py-3 px-4 font-mono text-xs text-slate-500">
+                    {p.referenceNumber || "—"}
+                  </td>
                   <td className="py-3 px-4 text-right font-mono-num font-semibold">
                     {formatMoney(p.amount, p.currency)}
                   </td>
                   <td className="py-3 px-5 text-right">
-                    <StatusBadge status={p.status} />
+                    {p.status === "pending_verification" ? (
+                      <div className="inline-flex items-center gap-1.5">
+                        <ActionButton
+                          idleText="Confirm"
+                          loadingText="Confirming..."
+                          successText="Confirmed"
+                          toastOnSuccess="Payment confirmed and applied to invoice."
+                          onClick={() => handleVerify(p.id, "approve")}
+                          className="px-2.5 py-1 text-[11px] font-semibold rounded-full bg-emerald-600 hover:bg-emerald-700 text-white"
+                        />
+                        <ActionButton
+                          idleText="Reject"
+                          loadingText="Rejecting..."
+                          successText="Rejected"
+                          toastOnSuccess="Payment marked as rejected."
+                          onClick={() => handleVerify(p.id, "reject")}
+                          className="px-2.5 py-1 text-[11px] font-semibold rounded-full border border-rose-200 text-rose-600 hover:bg-rose-50"
+                        />
+                      </div>
+                    ) : (
+                      <StatusBadge status={p.status} />
+                    )}
                   </td>
                 </tr>
               ))}

@@ -76,13 +76,14 @@ export async function POST(req: Request) {
 const patchExpenseSchema = z.object({
   id: z.string().uuid(),
   businessId: z.string().uuid(),
-  category: z.string().min(1).max(80).optional(),
-  vendor: z.string().max(120).nullable().optional(),
-  description: z.string().min(1).max(200).optional(),
+  categoryName: z.string().max(120).nullable().optional(),
+  vendor: z.string().max(160).nullable().optional(),
+  description: z.string().min(1).max(500).optional(),
   amount: z.union([z.number(), z.string()]).optional(),
+  currency: z.string().min(3).max(10).optional(),
   expenseDate: z.string().optional(),
-  taxDeductible: z.boolean().optional(),
-  notes: z.string().max(1000).nullable().optional(),
+  isTaxDeductible: z.boolean().optional(),
+  notes: z.string().max(2000).nullable().optional(),
 });
 
 export async function PATCH(req: Request) {
@@ -93,12 +94,19 @@ export async function PATCH(req: Request) {
     const db = await ensureDbReady();
 
     const updates: Record<string, unknown> = {};
-    if (input.category !== undefined) updates.category = input.category;
-    if (input.vendor !== undefined) updates.vendor = input.vendor;
-    if (input.description !== undefined) updates.description = input.description;
-    if (input.amount !== undefined) updates.amount = Number(input.amount).toFixed(4);
-    if (input.expenseDate !== undefined) updates.expenseDate = new Date(input.expenseDate);
-    if (input.taxDeductible !== undefined) updates.taxDeductible = input.taxDeductible;
+    if (input.categoryName !== undefined) updates.categoryName = input.categoryName?.trim() || null;
+    if (input.vendor !== undefined) updates.vendor = input.vendor?.trim() || null;
+    if (input.description !== undefined) updates.description = input.description.trim();
+    if (input.amount !== undefined) {
+      const amt = new Decimal(input.amount);
+      if (amt.lte(0)) return jsonError("Expense amount must be greater than zero", 400);
+      updates.amount = amt.toFixed(4);
+    }
+    if (input.currency !== undefined) updates.currency = input.currency.toUpperCase();
+    if (input.expenseDate !== undefined && input.expenseDate.trim() !== "") {
+      updates.expenseDate = new Date(input.expenseDate);
+    }
+    if (input.isTaxDeductible !== undefined) updates.isTaxDeductible = input.isTaxDeductible;
     if (input.notes !== undefined) updates.notes = input.notes;
 
     const [updated] = await db

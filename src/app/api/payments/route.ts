@@ -161,3 +161,173 @@ export async function POST(req: Request) {
     return handleApiError(err);
   }
 }
+
+const patchPaymentSchema = z.object({
+  businessId: z.string().uuid(),
+  paymentId: z.string().uuid(),
+  action: z.enum(["approve", "reject"]),
+});
+
+export async function PATCH(req: Request) {
+  try {
+    const body = await req.json();
+    const input = patchPaymentSchema.parse(body);
+    const { business } = await requireBusinessAccess(input.businessId);
+    const db = await ensureDbReady();
+
+    const updated = await db.transaction(async (tx) => {
+      const [payment] = await tx
+        .select()
+        .from(schema.payments)
+        .where(
+          and(
+            eq(schema.payments.id, input.paymentId),
+            eq(schema.payments.businessId, business.id)
+          )
+        )
+        .limit(1);
+
+      if (!payment) throw new Error("Payment not found");
+      if (payment.status !== "pending_verification") {
+        throw new Error(`Payment is already '${payment.status}'`);
+      }
+
+      if (input.action === "reject") {
+        const [rejected] = await tx
+          .update(schema.payments)
+          .set({ status: "rejected" })
+          .where(eq(schema.payments.id, payment.id))
+          .returning();
+
+        if (payment.clientId) {
+          const [clientUser] = await tx
+            .select({ id: schema.users.id })
+            .from(schema.users)
+            .where(eq(schema.users.clientId, payment.clientId))
+            .limit(1);
+          if (clientUser) {
+            await tx.insert(schema.notifications).values({
+              userId: clientUser.id,
+              type: "payment_rejected",
+              title: "Payment verification rejected",
+              message: `Your submitted payment of ${payment.currency} ${new Decimal(payment.amount).toFixed(2)} (Ref: ${payment.referenceNumber || "N/A"}) could not be verified. Please contact ${business.name}.`,
+              linkUrl: "/client/payments",
+            });
+          }
+        }
+        return rejected!;
+      }
+
+      const amt = new Decimal(payment.amount);
+      let invNumber = "";
+      if (payment.invoiceId) {
+        const [inv] = await tx
+          .select()
+          .from(schema.invoices)
+          .where(
+            and(
+              eq(schema.invoices.id, payment.invoiceId),
+              eq(schema.invoices.businessId, business.id)
+            )
+          )
+          .limit(1);
+        if (!inv) throw new Error("Invoice not found");
+        if (["void", "cancelled"].includes(inv.status)) {
+          throw new Error("Cannot apply payment to a void or cancelled invoice");
+        }
+        invNumber = inv.invoiceNumber;
+        const currentDue = new Decimal(inv.balanceDue);
+        if (amt.gt(currentDue)) {
+          throw new Error(
+            `Payment amount (${amt.toFixed(2)}) exceeds remaining balance due (${currentDue.toFixed(2)})`
+          );
+        }
+        const newPaid = new Decimal(inv.amountPaid).plus(amt);
+        const newDue = Decimal.max(0, currentDue.minus(amt));
+        const nextStatus = newDue.lte(0) ? "paid" : "partially_paid";
+
+        await tx
+          .update(schema.invoices)
+          .set({
+            amountPaid: newPaid.toFixed(4),
+            balanceDue: newDue.toFixed(4),
+            status: nextStatus,
+            paidAt: nextStatus === "paid" ? payment.paidAt : inv.paidAt,
+            updatedAt: new Date(),
+          })
+          .where(eq(schema.invoices.id, inv.id));
+      }
+
+      const [approved] = await tx
+        .update(schema.payments)
+        .set({ status: "completed" })
+        .where(eq(schema.payments.id, payment.id))
+        .returning();
+
+      await tx.insert(schema.incomeEntries).values({
+        businessId: business.id,
+        source: payment.paymentMethod,
+        category: "Invoice Payment",
+        description: invNumber ? `Payment for ${invNumber}` : "Client payment",
+        amount: amt.toFixed(4),
+        currency: payment.currency,
+        receivedAt: payment.paidAt,
+        paymentId: payment.id,
+      });
+
+      if (payment.clientId) {
+        const [clientUser] = await tx
+          .select({ id: schema.users.id })
+          .from(schema.users)
+          .where(eq(schema.users.clientId, payment.clientId))
+          .limit(1);
+        if (clientUser) {
+          await tx.insert(schema.notifications).values({
+            userId: clientUser.id,
+            type: "payment_confirmed",
+            title: invNumber ? `Payment confirmed for ${invNumber}` : "Payment confirmed",
+            message: `Your payment of ${payment.currency} ${amt.toFixed(2)} (Ref: ${payment.referenceNumber || "N/A"}) has been confirmed by ${business.name}.`,
+            linkUrl: "/client/payments",
+          });
+        }
+      }
+
+      return approved!;
+    });
+
+    return jsonOk({ payment: updated });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const url = new URL(req.url);
+    const id = url.searchParams.get("id");
+    const businessId = url.searchParams.get("businessId");
+    if (!id || !businessId) return jsonError("id and businessId are required", 400);
+
+    const { business } = await requireBusinessAccess(businessId);
+    const db = await ensureDbReady();
+
+    const [existing] = await db
+      .select()
+      .from(schema.payments)
+      .where(and(eq(schema.payments.id, id), eq(schema.payments.businessId, business.id)))
+      .limit(1);
+
+    if (!existing) return jsonError("Payment not found", 404);
+    if (existing.status === "completed") {
+      return jsonError(
+        "Completed payments cannot be deleted directly to protect financial history.",
+        400
+      );
+    }
+
+    await db.delete(schema.payments).where(eq(schema.payments.id, existing.id));
+    return jsonOk({ deleted: true });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}

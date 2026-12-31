@@ -2,7 +2,7 @@ import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
 import { ensureDbReady, schema } from "@/db";
 import { requireBusinessAccess } from "@/lib/auth";
-import { handleApiError, jsonOk } from "@/lib/api";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api";
 
 const noteSchema = z.object({
   businessId: z.string().uuid(),
@@ -47,6 +47,39 @@ export async function POST(req: Request) {
       .returning();
 
     return jsonOk({ note: created }, 201);
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+const patchNoteSchema = z.object({
+  id: z.string().uuid(),
+  businessId: z.string().uuid(),
+  title: z.string().min(1).max(160).optional(),
+  category: z.enum(["description", "notes", "payment_instructions", "terms"]).optional(),
+  content: z.string().min(1).optional(),
+});
+
+export async function PATCH(req: Request) {
+  try {
+    const body = await req.json();
+    const input = patchNoteSchema.parse(body);
+    const { business } = await requireBusinessAccess(input.businessId);
+    const db = await ensureDbReady();
+
+    const updates: Record<string, unknown> = {};
+    if (input.title !== undefined) updates.title = input.title.trim();
+    if (input.category !== undefined) updates.category = input.category;
+    if (input.content !== undefined) updates.content = input.content.trim();
+
+    const [updated] = await db
+      .update(schema.savedNotes)
+      .set(updates)
+      .where(and(eq(schema.savedNotes.id, input.id), eq(schema.savedNotes.businessId, business.id)))
+      .returning();
+
+    if (!updated) return jsonError("Saved note not found", 404);
+    return jsonOk({ note: updated });
   } catch (err) {
     return handleApiError(err);
   }

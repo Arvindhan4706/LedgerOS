@@ -75,8 +75,15 @@ function SettingsInner({
         defaultInvoiceFooter: defaultInvoiceFooter || null,
       }),
     });
-    if (res.ok) setMsg("Business & branding settings saved.");
-    else setErr("Failed to save settings.");
+    if (res.ok) {
+      try {
+        window.sessionStorage.removeItem("ledgeros:auth-context");
+      } catch {
+        // ignore storage errors
+      }
+      setMsg("Business & branding settings saved. Refreshing workspace...");
+      router.refresh();
+    } else setErr("Failed to save settings.");
   };
 
   const addSavedNote = async (e: React.FormEvent) => {

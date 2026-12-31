@@ -521,3 +521,66 @@ export async function POST(
     return handleApiError(err);
   }
 }
+
+const patchProjectSchema = z.object({
+  businessId: z.string().uuid().optional(),
+  action: z.string().optional(),
+  name: z.string().min(1).max(200).optional(),
+  description: z.string().nullable().optional(),
+  status: z.enum(["active", "in_review", "completed", "archived"]).optional(),
+  progressPercent: z.number().int().min(0).max(100).optional(),
+  deadline: z.string().nullable().optional(),
+});
+
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const { project, role } = await requireProjectParticipant(id);
+    if (role !== "owner") {
+      return jsonError("Forbidden: only the owner can update project details", 403);
+    }
+    const body = await req.json();
+    const input = patchProjectSchema.parse(body);
+    const db = await ensureDbReady();
+
+    const updates: Record<string, unknown> = { updatedAt: new Date() };
+    if (input.name !== undefined) updates.name = input.name.trim();
+    if (input.description !== undefined) updates.description = input.description;
+    if (input.status !== undefined) updates.status = input.status;
+    if (input.progressPercent !== undefined) updates.progressPercent = input.progressPercent;
+    if (input.deadline !== undefined) {
+      updates.deadline = input.deadline ? new Date(input.deadline) : null;
+    }
+
+    const [updated] = await db
+      .update(schema.projects)
+      .set(updates)
+      .where(eq(schema.projects.id, project.id))
+      .returning();
+
+    return jsonOk({ project: updated });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+export async function DELETE(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const { project, role } = await requireProjectParticipant(id);
+    if (role !== "owner") {
+      return jsonError("Forbidden: only the owner can delete projects", 403);
+    }
+    const db = await ensureDbReady();
+    await db.delete(schema.projects).where(eq(schema.projects.id, project.id));
+    return jsonOk({ deleted: true });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}

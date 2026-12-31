@@ -83,9 +83,15 @@ export async function getAuthContextFromToken(
   const tokenHash = hashToken(token);
   const now = new Date();
 
-  const [session] = await db
-    .select()
+  const rows = await db
+    .select({
+      session: schema.sessions,
+      user: schema.users,
+      ownerBusiness: schema.businesses,
+    })
     .from(schema.sessions)
+    .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
+    .leftJoin(schema.businesses, eq(schema.businesses.userId, schema.users.id))
     .where(
       and(
         eq(schema.sessions.tokenHash, tokenHash),
@@ -95,41 +101,28 @@ export async function getAuthContextFromToken(
     )
     .limit(1);
 
-  if (!session) return null;
+  const row = rows[0];
+  if (!row) return null;
 
-  const [user] = await db
-    .select()
-    .from(schema.users)
-    .where(eq(schema.users.id, session.userId))
-    .limit(1);
-
-  if (!user) return null;
-
+  const { session, user } = row;
   let activeBusiness: typeof schema.businesses.$inferSelect | null = null;
   let clientRecord: typeof schema.clients.$inferSelect | null = null;
 
   if (user.role === "owner") {
-    const [biz] = await db
-      .select()
-      .from(schema.businesses)
-      .where(eq(schema.businesses.userId, user.id))
-      .limit(1);
-    activeBusiness = biz ?? null;
+    activeBusiness = row.ownerBusiness ?? null;
   } else if (user.role === "client" && user.clientId) {
-    const [cli] = await db
-      .select()
+    const cliRows = await db
+      .select({
+        client: schema.clients,
+        business: schema.businesses,
+      })
       .from(schema.clients)
+      .leftJoin(schema.businesses, eq(schema.businesses.id, schema.clients.businessId))
       .where(eq(schema.clients.id, user.clientId))
       .limit(1);
-    clientRecord = cli ?? null;
-    if (cli) {
-      const [biz] = await db
-        .select()
-        .from(schema.businesses)
-        .where(eq(schema.businesses.id, cli.businessId))
-        .limit(1);
-      activeBusiness = biz ?? null;
-    }
+    const cliRow = cliRows[0];
+    clientRecord = cliRow?.client ?? null;
+    activeBusiness = cliRow?.business ?? null;
   }
 
   return {
@@ -153,11 +146,13 @@ export async function requireBusinessAccess(
 }> {
   const db = opts?.db ?? (await ensureDbReady());
   let user: typeof schema.users.$inferSelect | undefined;
+  let cachedBusiness: typeof schema.businesses.$inferSelect | null = null;
 
   if (!opts?.userId) {
     const ctx = await getAuthContext(db);
     if (!ctx) throw new AuthError("Authentication required", 401);
     user = ctx.user;
+    cachedBusiness = ctx.activeBusiness;
   } else {
     const [u] = await db.select().from(schema.users).where(eq(schema.users.id, opts.userId)).limit(1);
     user = u;
@@ -166,6 +161,10 @@ export async function requireBusinessAccess(
   if (!user) throw new AuthError("Authentication required", 401);
   if (user.role !== "owner") {
     throw new AuthError("Forbidden: Owner access required", 403);
+  }
+
+  if (cachedBusiness && cachedBusiness.id === businessId && cachedBusiness.userId === user.id) {
+    return { user, business: cachedBusiness };
   }
 
   const [business] = await db

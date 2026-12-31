@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { CreditCard } from "lucide-react";
 import { StatusBadge } from "@/components/UiPrimitives";
+import { PayInvoiceModal } from "@/components/PayInvoiceModal";
 import { formatMoney } from "@/lib/finance";
 
 export default function ClientPortalPage() {
@@ -11,11 +13,12 @@ export default function ClientPortalPage() {
     type: "invoice" | "estimate";
     invoice?: Record<string, string>;
     estimate?: Record<string, string>;
-    business?: { name: string; email: string | null };
+    business?: { name: string; email: string | null; defaultPaymentInstructions?: string | null };
     client?: { name: string; companyName: string | null };
     items: Array<Record<string, string>>;
   } | null>(null);
   const [err, setErr] = useState("");
+  const [payOpen, setPayOpen] = useState(false);
 
   const load = async () => {
     const res = await fetch(`/api/portal/${params.token}`);
@@ -101,7 +104,7 @@ export default function ClientPortalPage() {
           </tbody>
         </table>
 
-        <div className="border-t border-slate-200 pt-4 flex justify-between items-center">
+        <div className="border-t border-slate-200 pt-4 flex flex-wrap justify-between items-center gap-4">
           <div className="text-xs text-slate-500">
             {data.type === "estimate" && ["sent", "viewed"].includes(doc.status || "") && (
               <div className="flex gap-2">
@@ -121,15 +124,51 @@ export default function ClientPortalPage() {
                 </button>
               </div>
             )}
+            {data.type === "invoice" &&
+              Number(doc.balanceDue || 0) > 0 &&
+              !["void", "cancelled", "paid"].includes(doc.status || "") && (
+                <button
+                  type="button"
+                  onClick={() => setPayOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-semibold text-white bg-[#24211e] hover:bg-[#3a3530] rounded-full shadow-sm"
+                >
+                  <CreditCard className="w-4 h-4" /> Pay Now ({formatMoney(doc.balanceDue || 0, doc.currency)})
+                </button>
+              )}
           </div>
           <div className="text-right">
-            <div className="text-xs text-slate-500">Grand Total</div>
+            <div className="text-xs text-slate-500">
+              {data.type === "invoice" ? "Balance Due / Grand Total" : "Grand Total"}
+            </div>
             <div className="text-xl font-bold font-mono-num text-[#8b6b4a] dark:text-[#d6b38a]">
-              {formatMoney(doc.grandTotal || 0, doc.currency)}
+              {formatMoney(
+                data.type === "invoice" ? doc.balanceDue || doc.grandTotal || 0 : doc.grandTotal || 0,
+                doc.currency
+              )}
             </div>
           </div>
         </div>
       </div>
+
+      {data.type === "invoice" && data.invoice && (
+        <PayInvoiceModal
+          open={payOpen}
+          onClose={() => setPayOpen(false)}
+          invoice={{
+            id: data.invoice.id || "",
+            invoiceNumber: data.invoice.invoiceNumber || "",
+            currency: data.invoice.currency || "INR",
+            grandTotal: data.invoice.grandTotal || "0",
+            balanceDue: data.invoice.balanceDue || "0",
+            paymentInstructions: data.invoice.paymentInstructions,
+          }}
+          businessName={data.business?.name || "Studio"}
+          defaultPaymentInstructions={data.business?.defaultPaymentInstructions}
+          mode="share_token"
+          shareToken={params.token}
+          onSubmitted={load}
+        />
+      )}
     </div>
   );
 }

@@ -2,9 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileCheck2, Plus, ArrowRightCircle, Trash2 } from "lucide-react";
+import { FileCheck2, Plus, ArrowRightCircle, Pencil, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
-import { EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
+import { AlertBanner, EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
 import { formatMoney } from "@/lib/finance";
 import { todayKey } from "@/lib/date";
 
@@ -24,12 +24,15 @@ function EstimatesInner({ business }: { business: ActiveBusiness }) {
   const [estimates, setEstimates] = useState<EstimateRow[]>([]);
   const [clients, setClients] = useState<Array<{ id: string; name: string; companyName: string | null }>>([]);
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [clientId, setClientId] = useState("");
   const [title, setTitle] = useState("");
   const [currency, setCurrency] = useState(business.defaultCurrency || "");
   const [desc, setDesc] = useState("");
   const [qty, setQty] = useState("1");
   const [price, setPrice] = useState("0");
+  const [taxRate, setTaxRate] = useState("0");
+  const [error, setError] = useState("");
 
   const load = async () => {
     const [eRes, cRes] = await Promise.all([
@@ -44,26 +47,57 @@ function EstimatesInner({ business }: { business: ActiveBusiness }) {
     load();
   }, [business.id]);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const openEdit = async (estId: string) => {
+    setError("");
+    const res = await fetch(`/api/estimates/${estId}?businessId=${business.id}`);
+    if (!res.ok) {
+      setError("Failed to load estimate details.");
+      return;
+    }
+    const d = await res.json();
+    const est = d.estimate;
+    const firstItem = (d.items || [])[0];
+    setEditingId(estId);
+    setClientId(est.clientId || "");
+    setTitle(est.title || "");
+    setCurrency(est.currency || business.defaultCurrency || "");
+    setDesc(firstItem?.description || "");
+    setQty(String(firstItem?.quantity ?? "1"));
+    setPrice(String(firstItem?.unitPrice ?? "0"));
+    setTaxRate(String(firstItem?.taxRate ?? "0"));
+    setOpen(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await fetch("/api/estimates", {
-      method: "POST",
+    setError("");
+    const url = editingId ? `/api/estimates/${editingId}` : "/api/estimates";
+    const method = editingId ? "PATCH" : "POST";
+    const res = await fetch(url, {
+      method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         businessId: business.id,
         clientId,
-        title,
-        issueDate: todayKey(),
+        title: title.trim() || null,
+        ...(!editingId ? { issueDate: todayKey() } : {}),
         currency: currency.toUpperCase(),
-        items: [{ description: desc, quantity: qty, unitPrice: price, taxRate: "0" }],
+        items: [{ description: desc, quantity: qty, unitPrice: price, taxRate: taxRate || "0" }],
       }),
     });
-    if (res.ok) {
-      setOpen(false);
-      setTitle("");
-      setDesc("");
-      load();
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      setError(errData.error || "Failed to save estimate.");
+      return;
     }
+    setOpen(false);
+    setEditingId(null);
+    setTitle("");
+    setDesc("");
+    setQty("1");
+    setPrice("0");
+    setTaxRate("0");
+    load();
   };
 
   const handleConvert = async (id: string) => {
@@ -83,12 +117,23 @@ function EstimatesInner({ business }: { business: ActiveBusiness }) {
       <div className="flex justify-end">
         <button
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setEditingId(null);
+            setError("");
+            setTitle("");
+            setDesc("");
+            setQty("1");
+            setPrice("0");
+            setTaxRate("0");
+            setOpen(true);
+          }}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold btn-espresso rounded-full"
         >
           <Plus className="w-4 h-4" /> Create Estimate
         </button>
       </div>
+
+      {error && <AlertBanner variant="error" message={error} />}
 
       {estimates.length === 0 ? (
         <EmptyState
@@ -131,9 +176,22 @@ function EstimatesInner({ business }: { business: ActiveBusiness }) {
                     )}
                     <button
                       type="button"
+                      onClick={() => openEdit(est.id)}
+                      title="Edit estimate"
+                      className="p-1 text-slate-600 hover:bg-slate-100 rounded inline-flex mr-1"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={async () => {
                         if (!confirm(`Delete estimate ${est.estimateNumber}?`)) return;
-                        await fetch(`/api/estimates/${est.id}?businessId=${business.id}`, { method: "DELETE" });
+                        const delRes = await fetch(`/api/estimates/${est.id}?businessId=${business.id}`, { method: "DELETE" });
+                        if (!delRes.ok) {
+                          const d = await delRes.json().catch(() => ({}));
+                          setError(d.error || "Failed to delete estimate.");
+                          return;
+                        }
                         load();
                       }}
                       title="Delete estimate"
@@ -149,8 +207,15 @@ function EstimatesInner({ business }: { business: ActiveBusiness }) {
         </div>
       )}
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Create Estimate">
-        <form onSubmit={handleCreate} className="space-y-3 text-xs">
+      <Modal
+        open={open}
+        onClose={() => {
+          setOpen(false);
+          setEditingId(null);
+        }}
+        title={editingId ? "Edit Estimate" : "Create Estimate"}
+      >
+        <form onSubmit={handleSave} className="space-y-3 text-xs">
           <div>
             <label className="block font-semibold mb-1">Client *</label>
             <select
@@ -198,11 +263,12 @@ function EstimatesInner({ business }: { business: ActiveBusiness }) {
               className="w-full px-3 py-2 rounded-lg border border-black/10 dark:border-white/15"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block font-semibold mb-1">Quantity</label>
               <input
                 type="number"
+                step="0.01"
                 required
                 value={qty}
                 onChange={(e) => setQty(e.target.value)}
@@ -213,15 +279,26 @@ function EstimatesInner({ business }: { business: ActiveBusiness }) {
               <label className="block font-semibold mb-1">Unit Price</label>
               <input
                 type="number"
+                step="0.01"
                 required
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-black/10 dark:border-white/15"
               />
             </div>
+            <div>
+              <label className="block font-semibold mb-1">Tax %</label>
+              <input
+                type="number"
+                step="0.01"
+                value={taxRate}
+                onChange={(e) => setTaxRate(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-black/10 dark:border-white/15"
+              />
+            </div>
           </div>
           <button type="submit" className="w-full py-2 font-semibold btn-espresso rounded-full">
-            Save Estimate
+            {editingId ? "Update Estimate" : "Save Estimate"}
           </button>
         </form>
       </Modal>

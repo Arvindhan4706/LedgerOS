@@ -70,10 +70,12 @@ const patchIncomeSchema = z.object({
   id: z.string().uuid(),
   businessId: z.string().uuid(),
   source: z.string().min(1).max(120).optional(),
-  category: z.string().min(1).max(80).optional(),
+  category: z.string().max(120).nullable().optional(),
+  description: z.string().min(1).max(500).optional(),
   amount: z.union([z.number(), z.string()]).optional(),
-  receivedDate: z.string().optional(),
-  notes: z.string().max(1000).nullable().optional(),
+  currency: z.string().min(3).max(10).optional(),
+  receivedAt: z.string().optional(),
+  notes: z.string().max(2000).nullable().optional(),
 });
 
 export async function PATCH(req: Request) {
@@ -84,10 +86,18 @@ export async function PATCH(req: Request) {
     const db = await ensureDbReady();
 
     const updates: Record<string, unknown> = {};
-    if (input.source !== undefined) updates.source = input.source;
-    if (input.category !== undefined) updates.category = input.category;
-    if (input.amount !== undefined) updates.amount = new Decimal(input.amount).toFixed(4);
-    if (input.receivedDate !== undefined) updates.receivedDate = new Date(input.receivedDate);
+    if (input.source !== undefined) updates.source = input.source.trim();
+    if (input.category !== undefined) updates.category = input.category?.trim() || null;
+    if (input.description !== undefined) updates.description = input.description.trim();
+    if (input.amount !== undefined) {
+      const amt = new Decimal(input.amount);
+      if (amt.lte(0)) return jsonError("Amount must be greater than zero", 400);
+      updates.amount = amt.toFixed(4);
+    }
+    if (input.currency !== undefined) updates.currency = input.currency.toUpperCase();
+    if (input.receivedAt !== undefined && input.receivedAt.trim() !== "") {
+      updates.receivedAt = new Date(input.receivedAt);
+    }
     if (input.notes !== undefined) updates.notes = input.notes;
 
     const [updated] = await db

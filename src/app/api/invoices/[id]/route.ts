@@ -68,11 +68,16 @@ const patchInvoiceSchema = z.object({
       "void",
     ])
     .optional(),
-  title: z.string().optional(),
+  title: z.string().nullable().optional(),
+  clientId: z.string().uuid().optional(),
+  templateId: z.string().uuid().nullable().optional(),
+  invoiceNumber: z.string().min(1).max(80).optional(),
+  issueDate: z.string().optional(),
   dueDate: z.string().optional(),
-  notes: z.string().optional(),
-  terms: z.string().optional(),
-  paymentInstructions: z.string().optional(),
+  currency: z.string().min(3).max(10).optional(),
+  notes: z.string().nullable().optional(),
+  terms: z.string().nullable().optional(),
+  paymentInstructions: z.string().nullable().optional(),
   discountType: z.enum(["percentage", "fixed"]).nullable().optional(),
   discountValue: z.union([z.number(), z.string()]).optional(),
   items: z
@@ -198,8 +203,36 @@ export async function PATCH(
         if (input.status === "sent" && !existing.sentAt) updates.sentAt = new Date();
         if (input.status === "paid" && !existing.paidAt) updates.paidAt = new Date();
       }
+      if (input.clientId !== undefined && input.clientId !== existing.clientId) {
+        const [targetClient] = await tx
+          .select({ id: schema.clients.id })
+          .from(schema.clients)
+          .where(
+            and(
+              eq(schema.clients.id, input.clientId),
+              eq(schema.clients.businessId, business.id)
+            )
+          )
+          .limit(1);
+        if (!targetClient) {
+          throw new Error("Selected client does not belong to this business");
+        }
+        updates.clientId = input.clientId;
+      }
+      if (input.templateId !== undefined) updates.templateId = input.templateId;
+      if (input.invoiceNumber !== undefined && input.invoiceNumber.trim() !== "") {
+        updates.invoiceNumber = input.invoiceNumber.trim();
+      }
+      if (input.currency !== undefined && input.currency.trim() !== "") {
+        updates.currency = input.currency.trim().toUpperCase();
+      }
       if (input.title !== undefined) updates.title = input.title;
-      if (input.dueDate !== undefined) updates.dueDate = new Date(input.dueDate);
+      if (input.issueDate !== undefined && input.issueDate.trim() !== "") {
+        updates.issueDate = new Date(input.issueDate);
+      }
+      if (input.dueDate !== undefined && input.dueDate.trim() !== "") {
+        updates.dueDate = new Date(input.dueDate);
+      }
       if (input.notes !== undefined) updates.notes = input.notes;
       if (input.terms !== undefined) updates.terms = input.terms;
       if (input.paymentInstructions !== undefined) {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
+import Decimal from "decimal.js";
 import { ensureDbReady, schema } from "@/db";
 import { requireClientPortalAccess } from "@/lib/auth";
 import { generateFinancialPdf } from "@/lib/pdf";
@@ -126,6 +127,7 @@ export async function GET(req: Request) {
         email: business.email,
         phone: business.phone,
         brandColor: business.brandColor,
+        defaultPaymentInstructions: business.defaultPaymentInstructions,
       },
       projects,
       invoices,
@@ -150,6 +152,14 @@ const clientActionSchema = z.discriminatedUnion("action", [
     phone: z.string().max(40).optional(),
     companyName: z.string().max(200).optional(),
     address: z.string().optional(),
+  }),
+  z.object({
+    action: z.literal("submit_payment"),
+    invoiceId: z.string().uuid(),
+    amount: z.union([z.number(), z.string()]),
+    paymentMethod: z.string().min(1).max(64),
+    referenceNumber: z.string().min(1).max(120),
+    notes: z.string().max(500).optional(),
   }),
 ]);
 
@@ -261,6 +271,81 @@ export async function POST(req: Request) {
       });
 
       return jsonOk({ estimate: est, convertedInvoiceId });
+    }
+
+    if (input.action === "submit_payment") {
+      const [invoice] = await db
+        .select()
+        .from(schema.invoices)
+        .where(
+          and(
+            eq(schema.invoices.id, input.invoiceId),
+            eq(schema.invoices.clientId, client.id),
+            eq(schema.invoices.businessId, business.id)
+          )
+        )
+        .limit(1);
+
+      if (!invoice) return jsonError("Invoice not found", 404);
+      if (["void", "cancelled", "paid"].includes(invoice.status)) {
+        return jsonError(`Invoice cannot accept payments in status '${invoice.status}'`, 400);
+      }
+
+      const amt = new Decimal(input.amount);
+      if (!amt.isFinite() || amt.lte(0)) {
+        return jsonError("Payment amount must be greater than zero", 400);
+      }
+      const due = new Decimal(invoice.balanceDue);
+      if (amt.gt(due)) {
+        return jsonError(
+          `Payment amount (${amt.toFixed(2)}) exceeds remaining balance due (${due.toFixed(2)})`,
+          400
+        );
+      }
+
+      const ref = input.referenceNumber.trim();
+      const [dup] = await db
+        .select()
+        .from(schema.payments)
+        .where(
+          and(
+            eq(schema.payments.businessId, business.id),
+            eq(schema.payments.invoiceId, invoice.id),
+            eq(schema.payments.referenceNumber, ref)
+          )
+        )
+        .limit(1);
+      if (dup) {
+        return jsonOk({ payment: dup, duplicate: true }, 200);
+      }
+
+      const [payment] = await db
+        .insert(schema.payments)
+        .values({
+          businessId: business.id,
+          clientId: client.id,
+          invoiceId: invoice.id,
+          amount: amt.toFixed(4),
+          currency: invoice.currency,
+          paymentMethod: input.paymentMethod,
+          provider: "manual",
+          referenceNumber: ref,
+          status: "pending_verification",
+          paidAt: new Date(),
+          notes: input.notes?.trim() || null,
+          verifiedViaWebhook: false,
+        })
+        .returning();
+
+      await db.insert(schema.notifications).values({
+        userId: business.userId,
+        type: "payment_submitted",
+        title: `Payment submitted for ${invoice.invoiceNumber}`,
+        message: `${client.companyName || client.name} submitted ${invoice.currency} ${amt.toFixed(2)} via ${input.paymentMethod} (Ref: ${ref}). Please verify and confirm receipt.`,
+        linkUrl: "/app/payments",
+      });
+
+      return jsonOk({ payment }, 201);
     }
 
     await db.transaction(async (tx) => {
