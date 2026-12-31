@@ -21,7 +21,18 @@ export async function GET(req: Request) {
 
     const [invList, expList, incList, clientList, payList] = await Promise.all([
       db
-        .select()
+        .select({
+          id: schema.invoices.id,
+          invoiceNumber: schema.invoices.invoiceNumber,
+          clientId: schema.invoices.clientId,
+          status: schema.invoices.status,
+          issueDate: schema.invoices.issueDate,
+          dueDate: schema.invoices.dueDate,
+          currency: schema.invoices.currency,
+          grandTotal: schema.invoices.grandTotal,
+          amountPaid: schema.invoices.amountPaid,
+          balanceDue: schema.invoices.balanceDue,
+        })
         .from(schema.invoices)
         .where(
           and(
@@ -32,7 +43,11 @@ export async function GET(req: Request) {
         )
         .orderBy(desc(schema.invoices.issueDate)),
       db
-        .select()
+        .select({
+          amount: schema.expenses.amount,
+          categoryName: schema.expenses.categoryName,
+          expenseDate: schema.expenses.expenseDate,
+        })
         .from(schema.expenses)
         .where(
           and(
@@ -42,7 +57,10 @@ export async function GET(req: Request) {
           )
         ),
       db
-        .select()
+        .select({
+          amount: schema.incomeEntries.amount,
+          receivedAt: schema.incomeEntries.receivedAt,
+        })
         .from(schema.incomeEntries)
         .where(
           and(
@@ -52,12 +70,27 @@ export async function GET(req: Request) {
           )
         )
         .orderBy(desc(schema.incomeEntries.receivedAt)),
-      db.select().from(schema.clients).where(eq(schema.clients.businessId, business.id)),
       db
-        .select()
+        .select({
+          id: schema.clients.id,
+          name: schema.clients.name,
+          companyName: schema.clients.companyName,
+        })
+        .from(schema.clients)
+        .where(eq(schema.clients.businessId, business.id)),
+      db
+        .select({
+          id: schema.payments.id,
+          invoiceId: schema.payments.invoiceId,
+          paymentMethod: schema.payments.paymentMethod,
+          amount: schema.payments.amount,
+          currency: schema.payments.currency,
+          paidAt: schema.payments.paidAt,
+        })
         .from(schema.payments)
         .where(eq(schema.payments.businessId, business.id))
-        .orderBy(desc(schema.payments.paidAt)),
+        .orderBy(desc(schema.payments.paidAt))
+        .limit(20),
     ]);
 
     const currency = business.defaultCurrency || "";

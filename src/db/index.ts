@@ -108,21 +108,21 @@ async function ensureCompatibilitySchema(db: AppDatabase) {
       "title" varchar(200) NOT NULL,
       "url" text NOT NULL,
       "client_visible" boolean DEFAULT true NOT NULL,
+      "client_details_visible" boolean DEFAULT false NOT NULL,
       "created_at" timestamp with time zone DEFAULT now() NOT NULL
-    )
-  `);
-  await (db as any).execute(sql`
-    CREATE INDEX IF NOT EXISTS "project_links_project_idx" ON "project_links" ("project_id")
-  `);
-  await (db as any).execute(sql`
-    ALTER TABLE "project_links" ADD COLUMN IF NOT EXISTS "client_details_visible" boolean DEFAULT false NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS "project_links_project_idx" ON "project_links" ("project_id");
+    ALTER TABLE "project_links" ADD COLUMN IF NOT EXISTS "client_details_visible" boolean DEFAULT false NOT NULL;
   `);
 }
 
 async function ensureEnvOwnerSeeded(db: AppDatabase) {
   const ownerEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
   const ownerPassword = process.env.OWNER_PASSWORD;
-  if (!ownerEmail || !ownerPassword) return;
+  if (!ownerEmail || !ownerPassword) {
+    globalThis.__ledgerOwnerSeeded = true;
+    return;
+  }
 
   const [existingOwner] = await db
     .select({ id: schema.users.id })

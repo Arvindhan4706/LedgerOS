@@ -56,6 +56,7 @@ export async function POST(
         .values({
           businessId: business.id,
           clientId: estimate.clientId,
+          projectId: estimate.projectId,
           invoiceNumber,
           title: estimate.title,
           status: "draft",
