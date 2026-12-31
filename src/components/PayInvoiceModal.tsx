@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import QRCode from "qrcode";
 import { Copy, Check, ExternalLink, CreditCard, ShieldCheck, Zap } from "lucide-react";
 import { Modal, AlertBanner } from "@/components/UiPrimitives";
 import { ActionButton } from "@/components/ui/action-button";
@@ -42,6 +43,7 @@ export function PayInvoiceModal({
   const [referenceNumber, setReferenceNumber] = useState("");
   const [notes, setNotes] = useState("");
   const [copied, setCopied] = useState(false);
+  const [upiQrDataUrl, setUpiQrDataUrl] = useState<string | null>(null);
   const [providers, setProviders] = useState<{ razorpay: boolean; stripe: boolean }>({
     razorpay: false,
     stripe: false,
@@ -161,6 +163,37 @@ export function PayInvoiceModal({
     });
   };
 
+  React.useEffect(() => {
+    if (!invoice || !open) {
+      setUpiQrDataUrl(null);
+      return;
+    }
+    const instr = invoice.paymentInstructions || defaultPaymentInstructions || "";
+    const id = invoice.currency === "INR" ? extractUpiId(instr) : null;
+    const amt = Number(amount || invoice.balanceDue || 0);
+    if (!id || amt <= 0) {
+      setUpiQrDataUrl(null);
+      return;
+    }
+    const uri = buildUpiUri({
+      upiId: id,
+      payeeName: businessName || "LedgerOS",
+      amount: amt,
+      note: `Invoice ${invoice.invoiceNumber}`,
+    });
+    let cancelled = false;
+    QRCode.toDataURL(uri, { width: 180, margin: 1 })
+      .then((url) => {
+        if (!cancelled) setUpiQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setUpiQrDataUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [invoice, open, amount, businessName, defaultPaymentInstructions]);
+
   if (!invoice) return null;
 
   const instructions = invoice.paymentInstructions || defaultPaymentInstructions || "";
@@ -278,10 +311,10 @@ export function PayInvoiceModal({
         )}
 
         {upiLink && (
-          <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 space-y-2">
+          <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
-                <CreditCard className="w-3.5 h-3.5" /> Pay via UPI (0% Fee)
+                <CreditCard className="w-3.5 h-3.5" /> Pay via GPay / PhonePe / Any UPI (0% Fee)
               </div>
               <button
                 type="button"
@@ -292,6 +325,19 @@ export function PayInvoiceModal({
                 {copied ? "Copied" : upiId}
               </button>
             </div>
+            {upiQrDataUrl && (
+              <div className="flex flex-col items-center gap-1.5 py-2 bg-white rounded-xl border border-emerald-500/15">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={upiQrDataUrl}
+                  alt={`UPI QR code to pay ${formatMoney(numericAmount, "INR")}`}
+                  className="w-40 h-40"
+                />
+                <span className="text-[10px] text-slate-500">
+                  Scan with GPay, PhonePe, Paytm, or BHIM
+                </span>
+              </div>
+            )}
             <a
               href={upiLink}
               className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition-colors"
