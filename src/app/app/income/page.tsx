@@ -4,6 +4,9 @@ import React, { useEffect, useState } from "react";
 import { TrendingUp, Plus, Download, Pencil, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal } from "@/components/UiPrimitives";
+import { LoadingPill } from "@/components/ui/spinner";
+import { useToast } from "@/components/ui/toast-provider";
+import { getCached, setCached } from "@/lib/client-cache";
 import { formatMoney } from "@/lib/finance";
 import { toDateKey, todayKey } from "@/lib/date";
 
@@ -19,7 +22,10 @@ interface IncomeRow {
 }
 
 function IncomeInner({ business }: { business: ActiveBusiness }) {
-  const [rows, setRows] = useState<IncomeRow[]>([]);
+  const { toast } = useToast();
+  const cacheKey = `income:${business.id}`;
+  const [rows, setRows] = useState<IncomeRow[]>(() => getCached<IncomeRow[]>(cacheKey) ?? []);
+  const [loading, setLoading] = useState(() => getCached<IncomeRow[]>(cacheKey) === undefined);
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState("");
   const [category, setCategory] = useState("");
@@ -29,8 +35,16 @@ function IncomeInner({ business }: { business: ActiveBusiness }) {
   const [receivedAt, setReceivedAt] = useState(() => todayKey());
 
   const load = async () => {
-    const res = await fetch(`/api/income?businessId=${business.id}`);
-    if (res.ok) setRows((await res.json()).income || []);
+    try {
+      const res = await fetch(`/api/income?businessId=${business.id}`, { cache: "no-store" });
+      if (res.ok) {
+        const list = (await res.json()).income || [];
+        setRows(list);
+        setCached(cacheKey, list);
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -56,17 +70,23 @@ function IncomeInner({ business }: { business: ActiveBusiness }) {
       }),
     });
     if (res.ok) {
+      toast({ variant: "success", title: editingId ? "Income updated" : "Income logged" });
       setOpen(false);
       setEditingId(null);
       setSource("");
       setDescription("");
       setAmount("");
       load();
+    } else {
+      const d = await res.json().catch(() => ({}));
+      toast({ variant: "error", title: "Save failed", description: d.error || "Could not save income." });
     }
   };
 
   const handleDelete = async (id: string) => {
-    await fetch(`/api/income?id=${id}&businessId=${business.id}`, { method: "DELETE" });
+    const res = await fetch(`/api/income?id=${id}&businessId=${business.id}`, { method: "DELETE" });
+    if (res.ok) toast({ variant: "success", title: "Income entry deleted" });
+    else toast({ variant: "error", title: "Could not delete income entry" });
     load();
   };
 
@@ -88,7 +108,9 @@ function IncomeInner({ business }: { business: ActiveBusiness }) {
         </button>
       </div>
 
-      {rows.length === 0 ? (
+      {loading && rows.length === 0 ? (
+        <LoadingPill label="Loading income..." />
+      ) : rows.length === 0 ? (
         <EmptyState
           icon={<TrendingUp className="w-5 h-5" />}
           title="No income recorded yet"

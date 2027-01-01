@@ -56,7 +56,7 @@ export function ClientShell({
 
   const load = async () => {
     try {
-      const res = await fetch("/api/client-portal");
+      const res = await fetch("/api/client-portal", { cache: "no-store" });
       if (res.status === 401) {
         router.push("/login");
         return;
@@ -75,6 +75,17 @@ export function ClientShell({
 
   useEffect(() => {
     load();
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    const interval = setInterval(refreshIfVisible, 15_000);
+    window.addEventListener("focus", refreshIfVisible);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", refreshIfVisible);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
   }, []);
 
   const logout = async () => {
@@ -85,7 +96,8 @@ export function ClientShell({
   if (loading || !data) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="glass-pill px-5 py-2.5 rounded-full text-xs font-medium text-[#5c554e] animate-pulse">
+        <div className="glass-pill px-5 py-3 rounded-full inline-flex items-center gap-3 text-xs font-medium text-[#5c554e] dark:text-[#b7afa6] shadow-sm">
+          <span className="w-4 h-4 rounded-full border-2 border-[#8b6b4a]/30 border-t-[#8b6b4a] animate-spin" />
           Loading Client Portal...
         </div>
       </div>

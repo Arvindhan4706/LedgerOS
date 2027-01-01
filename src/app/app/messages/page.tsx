@@ -3,27 +3,55 @@
 import React, { useEffect, useState } from "react";
 import { MessageSquare, Send } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
+import { LoadingPill } from "@/components/ui/spinner";
+import { getCached, setCached } from "@/lib/client-cache";
+
+type ClientOpt = { id: string; name: string; companyName: string | null };
+type MsgRow = { id: string; senderRole: string; body: string; createdAt: string };
 
 function OwnerMessagesInner({ business }: { business: ActiveBusiness }) {
-  const [clients, setClients] = useState<Array<{ id: string; name: string; companyName: string | null }>>([]);
-  const [selectedClientId, setSelectedClientId] = useState("");
-  const [messages, setMessages] = useState<Array<{ id: string; senderRole: string; body: string; createdAt: string }>>([]);
+  const clientsCacheKey = `clients:${business.id}:`;
+  const [clients, setClients] = useState<ClientOpt[]>(() => getCached<ClientOpt[]>(clientsCacheKey) ?? []);
+  const [selectedClientId, setSelectedClientId] = useState(
+    () => getCached<ClientOpt[]>(clientsCacheKey)?.[0]?.id ?? ""
+  );
+  const [messages, setMessages] = useState<MsgRow[]>([]);
+  const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [body, setBody] = useState("");
 
   useEffect(() => {
-    fetch(`/api/clients?businessId=${business.id}`)
+    fetch(`/api/clients?businessId=${business.id}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
-        const list = d.clients || [];
+        const list: ClientOpt[] = d.clients || [];
         setClients(list);
-        if (list[0]) setSelectedClientId(list[0].id);
-      });
+        setCached(clientsCacheKey, list);
+        if (list[0]) setSelectedClientId((cur) => cur || list[0]!.id);
+      })
+      .catch(() => {});
   }, [business.id]);
 
   const loadMsgs = async (cId = selectedClientId) => {
     if (!cId) return;
-    const res = await fetch(`/api/messages?businessId=${business.id}&clientId=${cId}`);
-    if (res.ok) setMessages((await res.json()).messages || []);
+    const msgCacheKey = `messages:${business.id}:${cId}`;
+    const cached = getCached<MsgRow[]>(msgCacheKey);
+    if (cached) {
+      setMessages(cached);
+    } else {
+      setLoadingMsgs(true);
+    }
+    try {
+      const res = await fetch(`/api/messages?businessId=${business.id}&clientId=${cId}`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const list = (await res.json()).messages || [];
+        setMessages(list);
+        setCached(msgCacheKey, list);
+      }
+    } finally {
+      setLoadingMsgs(false);
+    }
   };
 
   useEffect(() => {
@@ -64,7 +92,9 @@ function OwnerMessagesInner({ business }: { business: ActiveBusiness }) {
 
       <div className="md:col-span-8 glass-card rounded-3xl p-5 flex flex-col">
         <div className="flex-1 overflow-y-auto space-y-3 mb-4">
-          {messages.length === 0 ? (
+          {loadingMsgs && messages.length === 0 ? (
+            <LoadingPill label="Loading messages..." />
+          ) : messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-xs text-slate-400">
               <MessageSquare className="w-6 h-6 mb-2" />
               No messages in this conversation yet.

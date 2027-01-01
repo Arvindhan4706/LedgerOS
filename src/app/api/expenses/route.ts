@@ -29,7 +29,20 @@ export async function GET(req: Request) {
     const db = await ensureDbReady();
 
     const rows = await db
-      .select()
+      .select({
+        id: schema.expenses.id,
+        businessId: schema.expenses.businessId,
+        vendor: schema.expenses.vendor,
+        categoryName: schema.expenses.categoryName,
+        description: schema.expenses.description,
+        amount: schema.expenses.amount,
+        currency: schema.expenses.currency,
+        expenseDate: schema.expenses.expenseDate,
+        isTaxDeductible: schema.expenses.isTaxDeductible,
+        receiptFileName: schema.expenses.receiptFileName,
+        notes: schema.expenses.notes,
+        createdAt: schema.expenses.createdAt,
+      })
       .from(schema.expenses)
       .where(eq(schema.expenses.businessId, businessId))
       .orderBy(desc(schema.expenses.expenseDate));

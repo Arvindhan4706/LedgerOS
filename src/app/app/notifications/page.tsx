@@ -4,17 +4,34 @@ import React, { useEffect, useState } from "react";
 import { Bell, Mail } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { StatusBadge } from "@/components/UiPrimitives";
+import { LoadingPill } from "@/components/ui/spinner";
+import { useToast } from "@/components/ui/toast-provider";
+import { getCached, setCached } from "@/lib/client-cache";
+
+type NotifRow = { id: string; title: string; message: string; isRead: boolean; createdAt: string };
+type EmailRow = { id: string; toEmail: string; subject: string; status: string; createdAt: string };
 
 function NotificationsInner({ business }: { business: ActiveBusiness }) {
-  const [notifs, setNotifs] = useState<Array<{ id: string; title: string; message: string; isRead: boolean; createdAt: string }>>([]);
-  const [emails, setEmails] = useState<Array<{ id: string; toEmail: string; subject: string; status: string; createdAt: string }>>([]);
+  const { toast } = useToast();
+  const cacheKey = `notifications:${business.id}`;
+  const cached = getCached<{ notifications: NotifRow[]; emailLogs: EmailRow[] }>(cacheKey);
+  const [notifs, setNotifs] = useState<NotifRow[]>(() => cached?.notifications ?? []);
+  const [emails, setEmails] = useState<EmailRow[]>(() => cached?.emailLogs ?? []);
+  const [loading, setLoading] = useState(() => cached === undefined);
 
   const load = async () => {
-    const res = await fetch(`/api/notifications?businessId=${business.id}`);
-    if (res.ok) {
-      const d = await res.json();
-      setNotifs(d.notifications || []);
-      setEmails(d.emailLogs || []);
+    try {
+      const res = await fetch(`/api/notifications?businessId=${business.id}`, { cache: "no-store" });
+      if (res.ok) {
+        const d = await res.json();
+        const nList = d.notifications || [];
+        const eList = d.emailLogs || [];
+        setNotifs(nList);
+        setEmails(eList);
+        setCached(cacheKey, { notifications: nList, emailLogs: eList });
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -23,13 +40,25 @@ function NotificationsInner({ business }: { business: ActiveBusiness }) {
   }, [business.id]);
 
   const markAllRead = async () => {
-    await fetch("/api/notifications", {
+    const res = await fetch("/api/notifications", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ markAllRead: true }),
     });
-    load();
+    if (res.ok) {
+      try {
+        window.sessionStorage.setItem("ledgeros_unread_cache", JSON.stringify({ at: Date.now(), count: 0 }));
+      } catch {
+        // ignore storage errors
+      }
+      toast({ variant: "success", title: "All notifications marked read" });
+      load();
+    }
   };
+
+  if (loading && notifs.length === 0 && emails.length === 0) {
+    return <LoadingPill label="Loading notifications..." />;
+  }
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -5,6 +5,9 @@ import Link from "next/link";
 import { Users, Plus, Search, Download, Archive, RotateCcw, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
+import { LoadingPill } from "@/components/ui/spinner";
+import { useToast } from "@/components/ui/toast-provider";
+import { getCached, setCached } from "@/lib/client-cache";
 
 interface ClientRow {
   id: string;
@@ -17,8 +20,11 @@ interface ClientRow {
 }
 
 function ClientsInner({ business }: { business: ActiveBusiness }) {
-  const [clients, setClients] = useState<ClientRow[]>([]);
+  const { toast } = useToast();
   const [q, setQ] = useState("");
+  const cacheKey = `clients:${business.id}:${q}`;
+  const [clients, setClients] = useState<ClientRow[]>(() => getCached<ClientRow[]>(`clients:${business.id}:`) ?? []);
+  const [loading, setLoading] = useState(() => getCached<ClientRow[]>(`clients:${business.id}:`) === undefined);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [companyName, setCompanyName] = useState("");
@@ -27,16 +33,31 @@ function ClientsInner({ business }: { business: ActiveBusiness }) {
   const [taxId, setTaxId] = useState("");
   const [currency, setCurrency] = useState(business.defaultCurrency || "");
 
-  const load = async () => {
-    const res = await fetch(`/api/clients?businessId=${business.id}&q=${encodeURIComponent(q)}`);
-    if (res.ok) {
-      const d = await res.json();
-      setClients(d.clients || []);
+  const load = async (query = q) => {
+    const key = `clients:${business.id}:${query}`;
+    try {
+      const res = await fetch(`/api/clients?businessId=${business.id}&q=${encodeURIComponent(query)}`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const d = await res.json();
+        const list = d.clients || [];
+        setClients(list);
+        setCached(key, list);
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    load();
+    const cached = getCached<ClientRow[]>(cacheKey);
+    if (cached) {
+      setClients(cached);
+      setLoading(false);
+    }
+    const timer = setTimeout(() => load(q), q ? 250 : 0);
+    return () => clearTimeout(timer);
   }, [business.id, q]);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -95,7 +116,9 @@ function ClientsInner({ business }: { business: ActiveBusiness }) {
         </div>
       </div>
 
-      {clients.length === 0 ? (
+      {loading && clients.length === 0 ? (
+        <LoadingPill label="Loading clients..." />
+      ) : clients.length === 0 ? (
         <EmptyState
           icon={<Users className="w-5 h-5" />}
           title="No clients yet"
@@ -167,7 +190,21 @@ function ClientsInner({ business }: { business: ActiveBusiness }) {
                           type="button"
                           onClick={async () => {
                             if (!confirm(`Delete client "${c.companyName || c.name}"?`)) return;
-                            await fetch(`/api/clients/${c.id}?businessId=${business.id}`, { method: "DELETE" });
+                            const res = await fetch(`/api/clients/${c.id}?businessId=${business.id}`, { method: "DELETE" });
+                            const d = await res.json().catch(() => ({}));
+                            if (!res.ok) {
+                              toast({ variant: "error", title: "Delete failed", description: d.error || "Could not delete client." });
+                              return;
+                            }
+                            if (d.archived) {
+                              toast({
+                                variant: "warning",
+                                title: "Client archived instead of deleted",
+                                description: `"${c.companyName || c.name}" has existing invoices, so it was archived to protect your financial history.`,
+                              });
+                            } else {
+                              toast({ variant: "success", title: "Client deleted", description: `"${c.companyName || c.name}" was removed.` });
+                            }
                             load();
                           }}
                           title="Delete client"

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { FileCheck2, Plus, ArrowRightCircle, Pencil, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { AlertBanner, EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
+import { LoadingPill } from "@/components/ui/spinner";
+import { getCached, setCached } from "@/lib/client-cache";
 import { formatMoney } from "@/lib/finance";
 import { todayKey } from "@/lib/date";
 
@@ -21,8 +23,12 @@ interface EstimateRow {
 
 function EstimatesInner({ business }: { business: ActiveBusiness }) {
   const router = useRouter();
-  const [estimates, setEstimates] = useState<EstimateRow[]>([]);
-  const [clients, setClients] = useState<Array<{ id: string; name: string; companyName: string | null }>>([]);
+  const cacheKey = `estimates:${business.id}`;
+  const [estimates, setEstimates] = useState<EstimateRow[]>(() => getCached<EstimateRow[]>(cacheKey) ?? []);
+  const [loading, setLoading] = useState(() => getCached<EstimateRow[]>(cacheKey) === undefined);
+  const [clients, setClients] = useState<Array<{ id: string; name: string; companyName: string | null }>>(
+    () => getCached<Array<{ id: string; name: string; companyName: string | null }>>(`clients:${business.id}:`) ?? []
+  );
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [clientId, setClientId] = useState("");
@@ -35,12 +41,24 @@ function EstimatesInner({ business }: { business: ActiveBusiness }) {
   const [error, setError] = useState("");
 
   const load = async () => {
-    const [eRes, cRes] = await Promise.all([
-      fetch(`/api/estimates?businessId=${business.id}`),
-      fetch(`/api/clients?businessId=${business.id}`),
-    ]);
-    if (eRes.ok) setEstimates((await eRes.json()).estimates || []);
-    if (cRes.ok) setClients((await cRes.json()).clients || []);
+    try {
+      const [eRes, cRes] = await Promise.all([
+        fetch(`/api/estimates?businessId=${business.id}`, { cache: "no-store" }),
+        fetch(`/api/clients?businessId=${business.id}`, { cache: "no-store" }),
+      ]);
+      if (eRes.ok) {
+        const list = (await eRes.json()).estimates || [];
+        setEstimates(list);
+        setCached(cacheKey, list);
+      }
+      if (cRes.ok) {
+        const cList = (await cRes.json()).clients || [];
+        setClients(cList);
+        setCached(`clients:${business.id}:`, cList);
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -135,7 +153,9 @@ function EstimatesInner({ business }: { business: ActiveBusiness }) {
 
       {error && <AlertBanner variant="error" message={error} />}
 
-      {estimates.length === 0 ? (
+      {loading && estimates.length === 0 ? (
+        <LoadingPill label="Loading estimates..." />
+      ) : estimates.length === 0 ? (
         <EmptyState
           icon={<FileCheck2 className="w-5 h-5" />}
           title="No estimates or quotations yet"

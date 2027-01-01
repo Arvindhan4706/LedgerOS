@@ -4,6 +4,9 @@ import React, { useEffect, useState } from "react";
 import { Package, Plus, Pencil, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal } from "@/components/UiPrimitives";
+import { LoadingPill } from "@/components/ui/spinner";
+import { useToast } from "@/components/ui/toast-provider";
+import { getCached, setCached } from "@/lib/client-cache";
 import { formatMoney } from "@/lib/finance";
 
 interface ProductRow {
@@ -17,7 +20,10 @@ interface ProductRow {
 }
 
 function ProductsInner({ business }: { business: ActiveBusiness }) {
-  const [products, setProducts] = useState<ProductRow[]>([]);
+  const { toast } = useToast();
+  const cacheKey = `products:${business.id}`;
+  const [products, setProducts] = useState<ProductRow[]>(() => getCached<ProductRow[]>(cacheKey) ?? []);
+  const [loading, setLoading] = useState(() => getCached<ProductRow[]>(cacheKey) === undefined);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -26,8 +32,16 @@ function ProductsInner({ business }: { business: ActiveBusiness }) {
   const [taxRate, setTaxRate] = useState(business.defaultTaxRate || "0");
 
   const load = async () => {
-    const res = await fetch(`/api/products?businessId=${business.id}`);
-    if (res.ok) setProducts((await res.json()).products || []);
+    try {
+      const res = await fetch(`/api/products?businessId=${business.id}`, { cache: "no-store" });
+      if (res.ok) {
+        const list = (await res.json()).products || [];
+        setProducts(list);
+        setCached(cacheKey, list);
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -52,17 +66,23 @@ function ProductsInner({ business }: { business: ActiveBusiness }) {
       }),
     });
     if (res.ok) {
+      toast({ variant: "success", title: editingId ? "Product updated" : "Product added" });
       setOpen(false);
       setEditingId(null);
       setName("");
       setDescription("");
       setUnitPrice("");
       load();
+    } else {
+      const d = await res.json().catch(() => ({}));
+      toast({ variant: "error", title: "Save failed", description: d.error || "Could not save product." });
     }
   };
 
   const handleDelete = async (id: string) => {
-    await fetch(`/api/products?id=${id}&businessId=${business.id}`, { method: "DELETE" });
+    const res = await fetch(`/api/products?id=${id}&businessId=${business.id}`, { method: "DELETE" });
+    if (res.ok) toast({ variant: "success", title: "Product deleted" });
+    else toast({ variant: "error", title: "Could not delete product" });
     load();
   };
 
@@ -78,7 +98,9 @@ function ProductsInner({ business }: { business: ActiveBusiness }) {
         </button>
       </div>
 
-      {products.length === 0 ? (
+      {loading && products.length === 0 ? (
+        <LoadingPill label="Loading products..." />
+      ) : products.length === 0 ? (
         <EmptyState
           icon={<Package className="w-5 h-5" />}
           title="No saved products or services"

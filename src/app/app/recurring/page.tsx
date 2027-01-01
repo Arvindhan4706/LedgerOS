@@ -4,6 +4,9 @@ import React, { useEffect, useState } from "react";
 import { Repeat, Plus, Play, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { AlertBanner, EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
+import { LoadingPill } from "@/components/ui/spinner";
+import { useToast } from "@/components/ui/toast-provider";
+import { getCached, setCached } from "@/lib/client-cache";
 import { toDateKey, todayKey } from "@/lib/date";
 
 interface ScheduleRow {
@@ -17,7 +20,10 @@ interface ScheduleRow {
 }
 
 function RecurringInner({ business }: { business: ActiveBusiness }) {
-  const [schedules, setSchedules] = useState<ScheduleRow[]>([]);
+  const { toast } = useToast();
+  const cacheKey = `recurring:${business.id}`;
+  const [schedules, setSchedules] = useState<ScheduleRow[]>(() => getCached<ScheduleRow[]>(cacheKey) ?? []);
+  const [loading, setLoading] = useState(() => getCached<ScheduleRow[]>(cacheKey) === undefined);
   const [clients, setClients] = useState<Array<{ id: string; name: string; companyName: string | null }>>([]);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -30,12 +36,20 @@ function RecurringInner({ business }: { business: ActiveBusiness }) {
   const [runMsg, setRunMsg] = useState("");
 
   const load = async () => {
-    const [rRes, cRes] = await Promise.all([
-      fetch(`/api/recurring?businessId=${business.id}`),
-      fetch(`/api/clients?businessId=${business.id}`),
-    ]);
-    if (rRes.ok) setSchedules((await rRes.json()).schedules || []);
-    if (cRes.ok) setClients((await cRes.json()).clients || []);
+    try {
+      const [rRes, cRes] = await Promise.all([
+        fetch(`/api/recurring?businessId=${business.id}`, { cache: "no-store" }),
+        fetch(`/api/clients?businessId=${business.id}`, { cache: "no-store" }),
+      ]);
+      if (rRes.ok) {
+        const list = (await rRes.json()).schedules || [];
+        setSchedules(list);
+        setCached(cacheKey, list);
+      }
+      if (cRes.ok) setClients((await cRes.json()).clients || []);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -58,10 +72,14 @@ function RecurringInner({ business }: { business: ActiveBusiness }) {
       }),
     });
     if (res.ok) {
+      toast({ variant: "success", title: "Recurring schedule created" });
       setOpen(false);
       setTitle("");
       setDesc("");
       load();
+    } else {
+      const d = await res.json().catch(() => ({}));
+      toast({ variant: "error", title: "Save failed", description: d.error || "Could not create schedule." });
     }
   };
 
@@ -106,7 +124,9 @@ function RecurringInner({ business }: { business: ActiveBusiness }) {
 
       {runMsg && <AlertBanner variant="info" message={runMsg} />}
 
-      {schedules.length === 0 ? (
+      {loading && schedules.length === 0 ? (
+        <LoadingPill label="Loading recurring schedules..." />
+      ) : schedules.length === 0 ? (
         <EmptyState
           icon={<Repeat className="w-5 h-5" />}
           title="No recurring billing schedules"

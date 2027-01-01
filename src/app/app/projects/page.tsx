@@ -5,6 +5,9 @@ import Link from "next/link";
 import { FolderKanban, Plus, Archive, RotateCcw, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal, StatusBadge } from "@/components/UiPrimitives";
+import { LoadingPill } from "@/components/ui/spinner";
+import { useToast } from "@/components/ui/toast-provider";
+import { getCached, setCached } from "@/lib/client-cache";
 import { toDateKey } from "@/lib/date";
 
 interface ProjectRow {
@@ -17,8 +20,14 @@ interface ProjectRow {
 }
 
 function ProjectsInner({ business }: { business: ActiveBusiness }) {
-  const [projects, setProjects] = useState<ProjectRow[]>([]);
-  const [clients, setClients] = useState<Array<{ id: string; name: string; companyName: string | null }>>([]);
+  const { toast } = useToast();
+  const cacheKey = `projects:${business.id}`;
+  const clientsCacheKey = `clients:${business.id}:`;
+  const [projects, setProjects] = useState<ProjectRow[]>(() => getCached<ProjectRow[]>(cacheKey) ?? []);
+  const [loading, setLoading] = useState(() => getCached<ProjectRow[]>(cacheKey) === undefined);
+  const [clients, setClients] = useState<Array<{ id: string; name: string; companyName: string | null }>>(
+    () => getCached<Array<{ id: string; name: string; companyName: string | null }>>(clientsCacheKey) ?? []
+  );
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [clientId, setClientId] = useState("");
@@ -26,12 +35,24 @@ function ProjectsInner({ business }: { business: ActiveBusiness }) {
   const [deadline, setDeadline] = useState("");
 
   const load = async () => {
-    const [pRes, cRes] = await Promise.all([
-      fetch(`/api/projects?businessId=${business.id}`),
-      fetch(`/api/clients?businessId=${business.id}`),
-    ]);
-    if (pRes.ok) setProjects((await pRes.json()).projects || []);
-    if (cRes.ok) setClients((await cRes.json()).clients || []);
+    try {
+      const [pRes, cRes] = await Promise.all([
+        fetch(`/api/projects?businessId=${business.id}`, { cache: "no-store" }),
+        fetch(`/api/clients?businessId=${business.id}`, { cache: "no-store" }),
+      ]);
+      if (pRes.ok) {
+        const list = (await pRes.json()).projects || [];
+        setProjects(list);
+        setCached(cacheKey, list);
+      }
+      if (cRes.ok) {
+        const cList = (await cRes.json()).clients || [];
+        setClients(cList);
+        setCached(clientsCacheKey, cList);
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -72,7 +93,9 @@ function ProjectsInner({ business }: { business: ActiveBusiness }) {
         </button>
       </div>
 
-      {projects.length === 0 ? (
+      {loading && projects.length === 0 ? (
+        <LoadingPill label="Loading projects..." />
+      ) : projects.length === 0 ? (
         <EmptyState
           icon={<FolderKanban className="w-5 h-5" />}
           title="No client projects yet"
@@ -122,7 +145,13 @@ function ProjectsInner({ business }: { business: ActiveBusiness }) {
                       e.preventDefault();
                       e.stopPropagation();
                       if (!confirm(`Delete project "${p.name}"?`)) return;
-                      await fetch(`/api/projects/${p.id}?businessId=${business.id}`, { method: "DELETE" });
+                      const res = await fetch(`/api/projects/${p.id}?businessId=${business.id}`, { method: "DELETE" });
+                      if (res.ok) {
+                        toast({ variant: "success", title: "Project deleted", description: `"${p.name}" was removed.` });
+                      } else {
+                        const err = await res.json().catch(() => ({}));
+                        toast({ variant: "error", title: "Delete failed", description: err.error || "Could not delete project." });
+                      }
                       load();
                     }}
                     title="Delete project"

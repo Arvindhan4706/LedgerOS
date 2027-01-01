@@ -4,6 +4,9 @@ import React, { useEffect, useState } from "react";
 import { Wallet, Plus, Download, Pencil, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, Modal } from "@/components/UiPrimitives";
+import { LoadingPill } from "@/components/ui/spinner";
+import { useToast } from "@/components/ui/toast-provider";
+import { getCached, setCached } from "@/lib/client-cache";
 import { formatMoney } from "@/lib/finance";
 import { toDateKey, todayKey } from "@/lib/date";
 
@@ -19,7 +22,10 @@ interface ExpenseRow {
 }
 
 function ExpensesInner({ business }: { business: ActiveBusiness }) {
-  const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
+  const { toast } = useToast();
+  const cacheKey = `expenses:${business.id}`;
+  const [expenses, setExpenses] = useState<ExpenseRow[]>(() => getCached<ExpenseRow[]>(cacheKey) ?? []);
+  const [loading, setLoading] = useState(() => getCached<ExpenseRow[]>(cacheKey) === undefined);
   const [open, setOpen] = useState(false);
   const [vendor, setVendor] = useState("");
   const [categoryName, setCategoryName] = useState("");
@@ -30,8 +36,16 @@ function ExpensesInner({ business }: { business: ActiveBusiness }) {
   const [isTaxDeductible, setIsTaxDeductible] = useState(false);
 
   const load = async () => {
-    const res = await fetch(`/api/expenses?businessId=${business.id}`);
-    if (res.ok) setExpenses((await res.json()).expenses || []);
+    try {
+      const res = await fetch(`/api/expenses?businessId=${business.id}`, { cache: "no-store" });
+      if (res.ok) {
+        const list = (await res.json()).expenses || [];
+        setExpenses(list);
+        setCached(cacheKey, list);
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -58,6 +72,7 @@ function ExpensesInner({ business }: { business: ActiveBusiness }) {
       }),
     });
     if (res.ok) {
+      toast({ variant: "success", title: editingId ? "Expense updated" : "Expense recorded" });
       setOpen(false);
       setEditingId(null);
       setVendor("");
@@ -65,11 +80,16 @@ function ExpensesInner({ business }: { business: ActiveBusiness }) {
       setDescription("");
       setAmount("");
       load();
+    } else {
+      const d = await res.json().catch(() => ({}));
+      toast({ variant: "error", title: "Save failed", description: d.error || "Could not save expense." });
     }
   };
 
   const handleDelete = async (id: string) => {
-    await fetch(`/api/expenses?id=${id}&businessId=${business.id}`, { method: "DELETE" });
+    const res = await fetch(`/api/expenses?id=${id}&businessId=${business.id}`, { method: "DELETE" });
+    if (res.ok) toast({ variant: "success", title: "Expense deleted" });
+    else toast({ variant: "error", title: "Could not delete expense" });
     load();
   };
 
@@ -91,7 +111,9 @@ function ExpensesInner({ business }: { business: ActiveBusiness }) {
         </button>
       </div>
 
-      {expenses.length === 0 ? (
+      {loading && expenses.length === 0 ? (
+        <LoadingPill label="Loading expenses..." />
+      ) : expenses.length === 0 ? (
         <EmptyState
           icon={<Wallet className="w-5 h-5" />}
           title="No expenses recorded"

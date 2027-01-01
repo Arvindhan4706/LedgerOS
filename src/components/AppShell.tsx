@@ -35,6 +35,7 @@ import {
   Send,
 } from "lucide-react";
 import { Modal } from "./UiPrimitives";
+import { clearAllCache } from "@/lib/client-cache";
 
 export interface ActiveBusiness {
   id: string;
@@ -230,6 +231,13 @@ export function AppShell({
   };
 
   const handleLogout = async () => {
+    clearAllCache();
+    try {
+      window.sessionStorage.removeItem("ledgeros:auth-context");
+      window.sessionStorage.removeItem("ledgeros_unread_cache");
+    } catch {
+      // ignore storage errors
+    }
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
   };

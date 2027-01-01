@@ -5,6 +5,8 @@ import Link from "next/link";
 import { FileText, Plus, Search, Copy, Trash2, Download, Edit2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState, StatusBadge } from "@/components/UiPrimitives";
+import { LoadingPill } from "@/components/ui/spinner";
+import { getCached, setCached } from "@/lib/client-cache";
 import { formatMoney } from "@/lib/finance";
 import { toDateKey } from "@/lib/date";
 
@@ -21,25 +23,42 @@ interface InvoiceRow {
 }
 
 function InvoicesListInner({ business }: { business: ActiveBusiness }) {
-  const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
   const [status, setStatus] = useState("all");
   const [q, setQ] = useState("");
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `invoices:${business.id}:${status}:${q}`;
+  const [invoices, setInvoices] = useState<InvoiceRow[]>(
+    () => getCached<InvoiceRow[]>(`invoices:${business.id}:all:`) ?? []
+  );
+  const [loading, setLoading] = useState(
+    () => getCached<InvoiceRow[]>(`invoices:${business.id}:all:`) === undefined
+  );
 
-  const load = async () => {
-    setLoading(true);
-    const res = await fetch(
-      `/api/invoices?businessId=${business.id}&status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}`
-    );
-    if (res.ok) {
-      const d = await res.json();
-      setInvoices(d.invoices || []);
+  const load = async (s = status, query = q) => {
+    const key = `invoices:${business.id}:${s}:${query}`;
+    try {
+      const res = await fetch(
+        `/api/invoices?businessId=${business.id}&status=${encodeURIComponent(s)}&q=${encodeURIComponent(query)}`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const d = await res.json();
+        const list = d.invoices || [];
+        setInvoices(list);
+        setCached(key, list);
+      }
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   useEffect(() => {
-    load();
+    const cached = getCached<InvoiceRow[]>(cacheKey);
+    if (cached) {
+      setInvoices(cached);
+      setLoading(false);
+    }
+    const timer = setTimeout(() => load(status, q), q ? 250 : 0);
+    return () => clearTimeout(timer);
   }, [business.id, status, q]);
 
   const handleDuplicate = async (id: string) => {
@@ -97,8 +116,8 @@ function InvoicesListInner({ business }: { business: ActiveBusiness }) {
         </Link>
       </div>
 
-      {loading ? (
-        <div className="h-40 rounded-3xl glass-card animate-pulse" />
+      {loading && invoices.length === 0 ? (
+        <LoadingPill label="Loading invoices..." />
       ) : invoices.length === 0 ? (
         <EmptyState
           icon={<FileText className="w-5 h-5" />}

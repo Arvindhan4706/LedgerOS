@@ -110,10 +110,16 @@ async function ensureCompatibilitySchema(db: AppDatabase) {
       "client_visible" boolean DEFAULT true NOT NULL,
       "client_details_visible" boolean DEFAULT false NOT NULL,
       "created_at" timestamp with time zone DEFAULT now() NOT NULL
-    );
-    CREATE INDEX IF NOT EXISTS "project_links_project_idx" ON "project_links" ("project_id");
-    ALTER TABLE "project_links" ADD COLUMN IF NOT EXISTS "client_details_visible" boolean DEFAULT false NOT NULL;
+    )
   `);
+  await Promise.all([
+    (db as any).execute(sql`
+      CREATE INDEX IF NOT EXISTS "project_links_project_idx" ON "project_links" ("project_id")
+    `),
+    (db as any).execute(sql`
+      ALTER TABLE "project_links" ADD COLUMN IF NOT EXISTS "client_details_visible" boolean DEFAULT false NOT NULL
+    `),
+  ]);
 }
 
 async function ensureEnvOwnerSeeded(db: AppDatabase) {

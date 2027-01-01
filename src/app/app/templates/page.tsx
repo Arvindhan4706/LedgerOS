@@ -4,6 +4,9 @@ import React, { useEffect, useState } from "react";
 import { LayoutTemplate, Plus, Trash2 } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { EmptyState } from "@/components/UiPrimitives";
+import { LoadingPill } from "@/components/ui/spinner";
+import { useToast } from "@/components/ui/toast-provider";
+import { getCached, setCached } from "@/lib/client-cache";
 
 interface TemplateRow {
   id: string;
@@ -16,7 +19,10 @@ interface TemplateRow {
 }
 
 function TemplatesInner({ business }: { business: ActiveBusiness }) {
-  const [templates, setTemplates] = useState<TemplateRow[]>([]);
+  const { toast } = useToast();
+  const cacheKey = `templates:${business.id}`;
+  const [templates, setTemplates] = useState<TemplateRow[]>(() => getCached<TemplateRow[]>(cacheKey) ?? []);
+  const [loading, setLoading] = useState(() => getCached<TemplateRow[]>(cacheKey) === undefined);
   const [name, setName] = useState("");
   const [layoutType, setLayoutType] = useState<"modern" | "classic" | "minimal">("modern");
   const [primaryColor, setPrimaryColor] = useState(business.brandColor || "#4338CA");
@@ -26,8 +32,16 @@ function TemplatesInner({ business }: { business: ActiveBusiness }) {
   const [isDefault, setIsDefault] = useState(true);
 
   const load = async () => {
-    const res = await fetch(`/api/templates?businessId=${business.id}`);
-    if (res.ok) setTemplates((await res.json()).templates || []);
+    try {
+      const res = await fetch(`/api/templates?businessId=${business.id}`, { cache: "no-store" });
+      if (res.ok) {
+        const list = (await res.json()).templates || [];
+        setTemplates(list);
+        setCached(cacheKey, list);
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -36,7 +50,7 @@ function TemplatesInner({ business }: { business: ActiveBusiness }) {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    await fetch("/api/templates", {
+    const res = await fetch("/api/templates", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -50,12 +64,19 @@ function TemplatesInner({ business }: { business: ActiveBusiness }) {
         isDefault,
       }),
     });
-    setName("");
-    load();
+    if (res.ok) {
+      toast({ variant: "success", title: "Template saved" });
+      setName("");
+      load();
+    } else {
+      toast({ variant: "error", title: "Could not save template" });
+    }
   };
 
   const handleDelete = async (id: string) => {
-    await fetch(`/api/templates?id=${id}&businessId=${business.id}`, { method: "DELETE" });
+    const res = await fetch(`/api/templates?id=${id}&businessId=${business.id}`, { method: "DELETE" });
+    if (res.ok) toast({ variant: "success", title: "Template deleted" });
+    else toast({ variant: "error", title: "Could not delete template" });
     load();
   };
 
@@ -147,7 +168,9 @@ function TemplatesInner({ business }: { business: ActiveBusiness }) {
           {footerText && <div className="text-[11px] text-slate-400 mt-4">{footerText}</div>}
         </div>
 
-        {templates.length === 0 ? (
+        {loading && templates.length === 0 ? (
+          <LoadingPill label="Loading templates..." />
+        ) : templates.length === 0 ? (
           <EmptyState
             icon={<LayoutTemplate className="w-5 h-5" />}
             title="No custom templates saved"

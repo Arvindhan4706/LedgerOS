@@ -5,6 +5,8 @@ import { CreditCard } from "lucide-react";
 import { AppShell, type ActiveBusiness } from "@/components/AppShell";
 import { AlertBanner, EmptyState, StatusBadge } from "@/components/UiPrimitives";
 import { ActionButton } from "@/components/ui/action-button";
+import { LoadingPill } from "@/components/ui/spinner";
+import { getCached, setCached } from "@/lib/client-cache";
 import { formatMoney } from "@/lib/finance";
 import { toDateKey } from "@/lib/date";
 
@@ -23,16 +25,35 @@ interface PaymentRow {
 }
 
 function PaymentsInner({ business }: { business: ActiveBusiness }) {
-  const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const cacheKey = `payments:${business.id}`;
+  const [payments, setPayments] = useState<PaymentRow[]>(() => getCached<PaymentRow[]>(cacheKey) ?? []);
+  const [loading, setLoading] = useState(() => getCached<PaymentRow[]>(cacheKey) === undefined);
 
   const load = () => {
-    fetch(`/api/payments?businessId=${business.id}`)
+    fetch(`/api/payments?businessId=${business.id}`, { cache: "no-store" })
       .then((r) => r.json())
-      .then((d) => setPayments(d.payments || []));
+      .then((d) => {
+        const list = d.payments || [];
+        setPayments(list);
+        setCached(cacheKey, list);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
     load();
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    const interval = setInterval(refreshIfVisible, 15_000);
+    window.addEventListener("focus", refreshIfVisible);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", refreshIfVisible);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
   }, [business.id]);
 
   const handleVerify = async (paymentId: string, action: "approve" | "reject") => {
@@ -52,10 +73,12 @@ function PaymentsInner({ business }: { business: ActiveBusiness }) {
     <div className="space-y-5">
       <AlertBanner
         variant="info"
-        message="Clients can pay via UPI / bank transfer directly in the Client Portal or invoice share link and submit their UTR reference. Review pending submissions below and click Confirm to apply them to the invoice balance."
+        message="Auto-updates live every 15s and when you return to this tab. Razorpay payments settle automatically via webhook; manual UPI / bank transfer submissions appear below for Confirm / Reject."
       />
 
-      {payments.length === 0 ? (
+      {loading && payments.length === 0 ? (
+        <LoadingPill label="Loading payments..." />
+      ) : payments.length === 0 ? (
         <EmptyState
           icon={<CreditCard className="w-5 h-5" />}
           title="No payments recorded yet"
