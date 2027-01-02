@@ -2,6 +2,7 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { ensureDbReady, schema } from "@/db";
 import { clearSessionCookies, getAuthContext } from "@/lib/auth";
+import { verifyPassword } from "@/lib/crypto";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api";
 
 const updateProfileSchema = z.object({
@@ -54,7 +55,7 @@ export async function GET() {
     const biz = ctx.activeBusiness;
 
     let backupData: Record<string, unknown> = {};
-    if (biz) {
+    if (ctx.user.role === "owner" && biz) {
       const [clients, products, notes, invoices, estimates, payments, expenses, income] =
         await Promise.all([
           db.select().from(schema.clients).where(eq(schema.clients.businessId, biz.id)),
@@ -80,8 +81,8 @@ export async function GET() {
 
     const exportPayload = {
       exportedAt: new Date().toISOString(),
-      user: { id: ctx.user.id, email: ctx.user.email, fullName: ctx.user.fullName },
-      business: biz,
+      user: { id: ctx.user.id, email: ctx.user.email, fullName: ctx.user.fullName, role: ctx.user.role },
+      ...(ctx.user.role === "owner" ? { business: biz } : {}),
       ...backupData,
     };
 
@@ -97,12 +98,41 @@ export async function GET() {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(req: Request) {
   try {
     const ctx = await getAuthContext();
     if (!ctx) return jsonError("Unauthorized", 401);
+
+    let currentPassword: string | undefined;
+    try {
+      const text = await req.text();
+      if (text.trim()) {
+        const parsed = JSON.parse(text) as { currentPassword?: string };
+        if (typeof parsed.currentPassword === "string") {
+          currentPassword = parsed.currentPassword;
+        }
+      }
+    } catch {
+      return jsonError("Invalid request body", 400);
+    }
+
+    if (currentPassword !== undefined && ctx.user.passwordHash) {
+      const valid = await verifyPassword(currentPassword, ctx.user.passwordHash);
+      if (!valid) return jsonError("Password is incorrect. Account was not deleted.", 400);
+    }
+
     const db = await ensureDbReady();
-    await db.delete(schema.users).where(eq(schema.users.id, ctx.user.id));
+    await db.transaction(async (tx) => {
+      // If a client deletes their login account, disable portal access on the client record
+      // without destroying the owner's invoice/payment history.
+      if (ctx.user.role === "client" && ctx.user.clientId) {
+        await tx
+          .update(schema.clients)
+          .set({ portalEnabled: false, updatedAt: new Date() })
+          .where(eq(schema.clients.id, ctx.user.clientId));
+      }
+      await tx.delete(schema.users).where(eq(schema.users.id, ctx.user.id));
+    });
     await clearSessionCookies();
     return jsonOk({ deleted: true });
   } catch (err) {

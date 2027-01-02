@@ -82,8 +82,8 @@ export async function ensureDbReady(): Promise<AppDatabase> {
   if (globalThis.__ledgerMigratedPromise) {
     await globalThis.__ledgerMigratedPromise;
   }
-  if (!globalThis.__ledgerCompatibilityPromise || globalThis.__ledgerCompatibilityVersion !== 2) {
-    globalThis.__ledgerCompatibilityVersion = 2;
+  if (!globalThis.__ledgerCompatibilityPromise || globalThis.__ledgerCompatibilityVersion !== 4) {
+    globalThis.__ledgerCompatibilityVersion = 4;
     globalThis.__ledgerCompatibilityPromise = ensureCompatibilitySchema(db).catch((err) => {
       globalThis.__ledgerCompatibilityPromise = undefined;
       throw err;
@@ -118,6 +118,55 @@ async function ensureCompatibilitySchema(db: AppDatabase) {
     `),
     (db as any).execute(sql`
       ALTER TABLE "project_links" ADD COLUMN IF NOT EXISTS "client_details_visible" boolean DEFAULT false NOT NULL
+    `),
+    (db as any).execute(sql`
+      CREATE TABLE IF NOT EXISTS "personal_transactions" (
+        "id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+        "business_id" uuid NOT NULL REFERENCES "businesses"("id") ON DELETE cascade,
+        "type" varchar(16) NOT NULL,
+        "category" varchar(80) NOT NULL,
+        "title" varchar(200) NOT NULL,
+        "amount" numeric(18, 4) NOT NULL,
+        "currency" varchar(10) NOT NULL,
+        "payment_method" varchar(40),
+        "tx_date" timestamp with time zone NOT NULL,
+        "notes" text,
+        "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+        "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+      )
+    `),
+  ]);
+  await Promise.all([
+    (db as any).execute(sql`
+      CREATE INDEX IF NOT EXISTS "personal_tx_business_date_idx" ON "personal_transactions" ("business_id", "tx_date")
+    `),
+    (db as any).execute(sql`
+      CREATE INDEX IF NOT EXISTS "personal_tx_business_type_idx" ON "personal_transactions" ("business_id", "type")
+    `),
+    (db as any).execute(sql`
+      ALTER TABLE "personal_transactions" ADD COLUMN IF NOT EXISTS "tags" varchar(240)
+    `),
+    (db as any).execute(sql`
+      ALTER TABLE "personal_transactions" ADD COLUMN IF NOT EXISTS "is_recurring" boolean DEFAULT false NOT NULL
+    `),
+    (db as any).execute(sql`
+      ALTER TABLE "personal_transactions" ADD COLUMN IF NOT EXISTS "recurrence" varchar(16)
+    `),
+    (db as any).execute(sql`
+      ALTER TABLE "personal_transactions" ADD COLUMN IF NOT EXISTS "next_due_date" timestamp with time zone
+    `),
+    (db as any).execute(sql`
+      ALTER TABLE "personal_transactions" ADD COLUMN IF NOT EXISTS "auto_generated" boolean DEFAULT false NOT NULL
+    `),
+    (db as any).execute(sql`
+      CREATE TABLE IF NOT EXISTS "personal_tracker_settings" (
+        "business_id" uuid PRIMARY KEY NOT NULL REFERENCES "businesses"("id") ON DELETE cascade,
+        "monthly_budget" numeric(18, 4) DEFAULT '0' NOT NULL,
+        "savings_target_pct" numeric(5, 2) DEFAULT '30' NOT NULL,
+        "include_manual_income" boolean DEFAULT true NOT NULL,
+        "auto_run_recurring" boolean DEFAULT true NOT NULL,
+        "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+      )
     `),
   ]);
 }

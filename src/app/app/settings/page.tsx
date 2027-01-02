@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell, type ActiveBusiness, type SessionUser } from "@/components/AppShell";
 import { AlertBanner } from "@/components/UiPrimitives";
+import { AccountSecurityPanel } from "@/components/AccountSecurityPanel";
 
 function SettingsInner({
   user,
@@ -111,12 +112,6 @@ function SettingsInner({
     setNotes(notes.filter((n) => n.id !== id));
   };
 
-  const deleteAccount = async () => {
-    if (!confirm("Delete your account and all data permanently?")) return;
-    const res = await fetch("/api/auth/account", { method: "DELETE" });
-    if (res.ok) router.push("/");
-  };
-
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2 border-b border-black/10 dark:border-white/15 pb-2">
@@ -124,7 +119,7 @@ function SettingsInner({
           [
             ["business", "Business, Tax & Branding"],
             ["saved_notes", "Saved Invoice Notes"],
-            ["account", "Backup & Account"],
+            ["account", "Backup & Security"],
           ] as const
         ).map(([k, label]) => (
           <button
@@ -333,24 +328,21 @@ function SettingsInner({
       )}
 
       {tab === "account" && (
-        <div className="max-w-2xl glass-card rounded-3xl p-5 space-y-4 text-xs">
-          <h3 className="text-sm font-bold">Complete Data Backup & Account</h3>
-          <div className="flex flex-wrap gap-3">
+        <div className="max-w-2xl space-y-5 text-xs">
+          <div className="glass-card rounded-3xl p-5 space-y-3">
+            <h3 className="text-sm font-bold">Complete Data Backup</h3>
+            <p className="text-[11px] text-slate-500">
+              Download a full JSON snapshot of your business, clients, invoices, estimates, payments, expenses, and income.
+            </p>
             <a
               href="/api/auth/account"
-              className="px-4 py-2 font-semibold border border-black/10 dark:border-white/15 rounded-lg"
+              className="inline-flex items-center px-4 py-2 font-semibold border border-black/10 dark:border-white/15 rounded-full hover:bg-black/5 dark:hover:bg-white/5"
             >
               Download Full Backup (JSON)
             </a>
-            <button
-              type="button"
-              onClick={deleteAccount}
-              className="px-4 py-2 font-semibold text-white bg-rose-600 rounded-lg"
-            >
-              Delete Account
-            </button>
           </div>
-          <div className="text-slate-500">Signed in as {user.email}</div>
+
+          <AccountSecurityPanel email={user.email} role="owner" />
         </div>
       )}
     </div>
